@@ -433,8 +433,9 @@ matrix to imply.
 **The job named `tests` is an aggregate, and the name is load-bearing.** It is a
 required status check on an organisation ruleset, matched by context string. A
 `strategy.matrix` on a job called `tests` renames its contexts to `tests (3.10)`
-and so on, at which point the required context never reports - and a check that
-never reports never blocks a merge. The gate would go quiet rather than red.
+and so on, at which point the required context never reports - and a required
+check that never reports never passes, so every pull request waits on it. The
+gate would go stuck rather than red.
 Renaming it means editing the organisation ruleset in the same change.
 
 ## The dependency pin, and why there are two of them

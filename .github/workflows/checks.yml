@@ -34,10 +34,11 @@ permissions:
   # a composite action cannot grant itself a scope.
   issues: read
 
-# The job names below are load-bearing. `markdown`, `closing keywords` and
-# `tests` are the literal strings the organisation's `required checks` rulesets
-# demand. A rename does not fail -- the check simply never reports, and a check
-# that never reports never blocks a merge. The gate would go quiet rather than red.
+# The job names below are load-bearing. `markdown`, `closing keywords`, `tests`
+# and `power of ten` are the literal strings the organisation's `required
+# checks` rulesets demand. A rename does not fail -- the required context simply never reports,
+# and a required check that never reports never passes, so every pull request
+# then waits on it. The gate would go stuck rather than red.
 #
 # Renaming one means editing the ruleset in the same change.
 #
@@ -683,8 +684,9 @@ jobs:
   # `test-suite=true`. A required check matches by CONTEXT STRING. Put a
   # `strategy.matrix` on a job called `tests` and its contexts become
   # `tests (3.10)`, `tests (3.11)` and so on; the context `tests` then never
-  # reports, and a check that never reports never blocks a merge. THE GATE GOES
-  # QUIET RATHER THAN RED, which is the worse failure and the one nobody sees.
+  # reports, and a required check that never reports never passes, so every
+  # pull request waits on it. THE GATE GOES STUCK RATHER THAN RED, until the
+  # name or the ruleset is put back.
   #
   # So the matrixed work is in the jobs above under their own names, and this
   # reads their results. Renaming it means editing the organisation ruleset in

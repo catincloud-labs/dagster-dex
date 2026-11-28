@@ -5,9 +5,14 @@ name: pr-hygiene
 # re-run when a PR **body** changes -- the default `pull_request` types omit
 # `edited`, so a body edited after opening would never be re-scored.
 #
-# The job id below MUST stay `pr-hygiene`. A required-check context for an
-# Actions job is the JOB name; a rename does not fail -- the check simply never
-# reports, and a check that never reports never blocks a merge.
+# The job id below stays `pr-hygiene`: it is the context ruleset 21754461
+# requires wherever the `verification-section` property reads true. A
+# required-check context for an Actions job is the JOB name. Here the property
+# reads false (`gh api repos/catincloud-labs/dagster-dex/properties/values`), so
+# the check is advisory and a rename blocks nothing; once it reads true, a
+# renamed job's context never reports, and a required check that never reports
+# never passes, so every pull request waits on it. Renaming it then means
+# editing the ruleset in the same change.
 #
 # VENDORED, not shared: this repository is public and the estate's shared
 # actions live in a private repository it cannot resolve, so the checker runs
