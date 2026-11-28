@@ -34,9 +34,9 @@ permissions:
   # a composite action cannot grant itself a scope.
   issues: read
 
-# The job names below are load-bearing. `markdown`, `closing keywords` and
-# `tests` are the literal strings the organisation's `required checks` rulesets
-# demand. A rename does not fail -- the required context simply never reports,
+# The job names below are load-bearing. `markdown`, `closing keywords`, `tests`
+# and `power of ten` are the literal strings the organisation's `required
+# checks` rulesets demand. A rename does not fail -- the required context simply never reports,
 # and a required check that never reports never passes, so every pull request
 # then waits on it. The gate would go stuck rather than red.
 #
