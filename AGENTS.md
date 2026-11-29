@@ -129,7 +129,7 @@ was built for. Two consequences worth knowing before changing anything here:
 decline structural, on the grounds that a reduction has no source of truth that
 can receive an edit - retracted in the code on 2026-08-09 and left standing here
 regardless. Then it stayed declined because dex could not route an edit to a
-non-dbt format; both blockers this package filed (`exmergo/dex#257`, `#258`)
+non-dbt format; both blockers this package filed (`exmergo/dex#257`, `exmergo/dex#258`)
 closed on 2026-08-11 under our own merged `exmergo/dex#263`.
 
 ## `load()` was required by two callers and declared by no protocol - fixed upstream, lesson kept
@@ -216,14 +216,13 @@ DEX_UPSTREAM_CONTRACT_REQUIRED=1 uv run --no-project --with-editable . \
 Plus the following checks, which are not pytest. They do not share a CI job:
 the type check, the first three `examples/` commands and the README excerpt
 check that reads the third one's output run in `suite`, the fourth `examples/`
-command runs in each cell of `engine-ends`, and the two
-power-of-ten commands run in `power of ten` (`suite` and `power of ten` are
-the literal `name:` of a job in `checks.yml`, and `engine-ends` is the id of
-the job named `dex-core <version>`). Until 2026-09-07 this line read "Plus
-two checks that are not pytest, and both run in the same CI job", while the
-block beneath it held five commands across two jobs - both halves were false
-(#83). Until 2026-10-30 it named two `examples/` commands, while `suite` ran
-three.
+command runs in each cell of `engine-ends`, and the two power-of-ten commands
+run in `power of ten` (`suite` and `power of ten` are the literal `name:` of a
+job in `checks.yml`, and `engine-ends` is the id of the job named
+`dex-core <version>`). Until 2026-09-07 this line read "Plus two checks that
+are not pytest, and both run in the same CI job", while the block beneath it
+held five commands across two jobs - both halves were false (#83). Until
+2026-10-30 it named two `examples/` commands, while `suite` ran three.
 
 ```bash
 # the py.typed claim, actually checked -- at the FLOOR, not the newest interpreter.
@@ -285,8 +284,8 @@ runnable verbatim now, which was checked by running all of them. What
 **The Dagster step exists because everything else uses fakes.** The suite must
 run without an orchestrator, so the `examples/` steps in `suite`, and the
 declared-key checks step in `engine-ends`, are the only checks against real
-Dagster objects. The `[dagster]` extra was declared and
-installed by nothing until the first of them, the reduction step, existed.
+Dagster objects. The `[dagster]` extra was declared and installed by nothing
+until the first of them, the reduction step, existed.
 
 **The README quotes the whole loop's output, and CI holds the quote to the
 run.** Change a leg's printed line and the README excerpt moves in the same
@@ -392,10 +391,10 @@ What each job proves, and how it fails:
   The list is written out on purpose: `>=3.10` is open-ended, so there is nothing
   to resolve, and adding an interpreter is a decision about what is claimed.
 - **`engine-ends`** runs the boundary suite, the upstream contract and the
-  declared-key checks example under real Dagster at the
-  floor and the ceiling of the published range, **resolved rather than listed**
-  by `scripts/resolve_engine_range.py`. Never replace it with a hand-written
-  list: that is a registry making a claim about a moving set, and when upstream
+  declared-key checks example under real Dagster at the floor and the ceiling of
+  the published range, **resolved rather than listed** by
+  `scripts/resolve_engine_range.py`. Never replace it with a hand-written list:
+  that is a registry making a claim about a moving set, and when upstream
   publishes a patch the promise widens, the matrix does not, and nothing goes
   red.
 - **`suite`** keeps the exactly-pinned steps. It is not folded into
@@ -435,8 +434,8 @@ required status check on an organisation ruleset, matched by context string. A
 `strategy.matrix` on a job called `tests` renames its contexts to `tests (3.10)`
 and so on, at which point the required context never reports - and a required
 check that never reports never passes, so every pull request waits on it. The
-gate would go stuck rather than red.
-Renaming it means editing the organisation ruleset in the same change.
+gate would go stuck rather than red. Renaming it means editing the organisation
+ruleset in the same change.
 
 ## The dependency pin, and why there are two of them
 
@@ -580,9 +579,9 @@ moves stand behind that rule, each paid for in this organisation:
   does to a box, which is a fact about the change. Merging deploys nothing
   here: publication runs on a `v*` tag (`publish.yml`), never on a merge, so
   `deploy:none` is the usual value, and a pull request that owes a tag after
-  it merges is `deploy:by-hand`.
-  None is unclassified and reads red; two is two claims about one merge and
-  reads red. The `review:` clock is applied by hand and read by no guard.
+  it merges is `deploy:by-hand`. None is unclassified and reads red; two is
+  two claims about one merge and reads red. The `review:` clock is applied
+  by hand and read by no guard.
   - Guarded by `scripts/check_deploy_label.py` in the `pr-hygiene` job, its
     self-test first. It is a **vendored copy**, byte-compared from the private
     side like the checks above. **Never edit it here.** Run it by hand with
@@ -638,10 +637,10 @@ moves stand behind that rule, each paid for in this organisation:
   checker's default - named one by one in the job, since the rest of that
   directory is this repository's own code; a copy that misses a class B
   ceiling is fixed at its source. The rest of `tests/`, `scripts/` and
-  `examples/` is class C at ceiling 15. The checker
-  is vendored the way the two guards above are (public repository, private
-  action): `scripts/check_power_of_ten.py`, `scripts/test_check_power_of_ten.py`
-  and `scripts/power_of_ten_requirements.txt` are byte-compared against
+  `examples/` is class C at ceiling 15. The checker is vendored the way the two
+  guards above are (public repository, private action):
+  `scripts/check_power_of_ten.py`, `scripts/test_check_power_of_ten.py` and
+  `scripts/power_of_ten_requirements.txt` are byte-compared against
   `workbench` from the private side, and the `power of ten` job in `checks.yml`
   runs them, advisory rather than ruleset-required. **Never edit them here.**
   The manifest is the one place `ruff` and `mypy` are pinned, for the suite's
