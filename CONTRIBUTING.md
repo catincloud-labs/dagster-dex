@@ -104,13 +104,11 @@ re-vendor is a defect at the source, and that test is the first to see it.
   git config core.hooksPath .githooks
   ```
 
-  It runs `scripts/check_closing_keywords.py`, which refuses a commit message
-  where a `close`/`fix`/`resolve` verb sits immediately before `#N` unless that is
-  deliberate. Only *adjacency* fires - "part of #N" and "refs #N" are safe.
-  CI checks the same thing over the PR body and every commit, so forgetting the
-  hook is caught, just later. CI also scans the PR title, which the hook never
-  sees, and refuses a closing verb before `#N` there even with a trailer: the
-  title becomes the squash commit's subject and holds no trailer.
+  It runs `scripts/check_closing_keywords.py`, which holds the closing-verb
+  rule in [*Change workflow*](AGENTS.md#change-workflow); the rule is stated
+  there. CI runs the same check over the PR body, the PR title and every
+  commit, so forgetting the hook is caught, just later; the title is one the
+  hook never sees.
 - **From a fork, what happens next depends on whether you hold write access
   here.** Either way, `pr-hygiene`'s step `Exactly one deploy label` refuses a
   pull request carrying no `deploy:` label, and a label change re-runs the step

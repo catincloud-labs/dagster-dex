@@ -66,18 +66,13 @@ an unusual one.
 ## Issue references
 
 <!--
-A closing verb immediately followed by `#N` auto-closes that issue on merge,
-whether or not you meant it, and backticks do not protect it - only adjacency
-fires. "Part of #N" and "refs #N" are safe. Do not hunt for a gentler verb: the
-words for fixing a bug are the reserved set, so a paraphrase lands on another
-one. Break the adjacency instead.
+The closing-verb rule, for this body and for the title, is in `AGENTS.md`,
+*Change workflow*. Do not hunt for a gentler verb: the words for fixing a bug
+are the reserved set, so a paraphrase lands on another one. Break the
+adjacency instead.
 
 When you DO mean to close something, list the exact set in `Autoclose:` so the
 effect is stated rather than inferred.
-
-The pull request TITLE is scanned too, and there a closing verb before `#N` is
-refused outright: the title becomes the squash commit's subject and holds no
-trailer, so a close you mean goes in this body.
 -->
 
 Part of #
