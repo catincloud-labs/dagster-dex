@@ -53,9 +53,9 @@ and must not be given the method.
 **What can receive an edit is the declarations, not the models.** A model is a
 node in a running asset graph, regenerated on the next run. The declared keys
 and joins are hand-written, version-controlled YAML in dbt's schema-test
-spelling - which is what these files were already written in - so the `unique`
-test `maintain reconcile` proposes lands where this package's own parser reads it
-back as a declared key.
+spelling - which is what the declaration files were already written in - so
+the `unique` test `maintain reconcile` proposes lands where this package's own
+parser reads it back as a declared key.
 
 **The split cannot be a flag or a runtime refusal.** `EditableProject` and
 `PlacingProject` are both `runtime_checkable`, so they match on a method being
@@ -274,10 +274,6 @@ uv run --no-project --python 3.13 --with-editable '.[dex]' --with 'dagster>=1.13
   python examples/run_declared_key_checks.py
 ```
 
-`--with-editable` is not optional - without it every test errors at collection
-on `No module named 'dagster_dex'`. Never `uv run --python X` without
-`--no-project`; it recreates a `.venv` here.
-
 **An elided command is worse than a missing one: it returns the answer you
 were looking for.** The second line used to end `python -c "..."`, with the
 ellipsis standing in for a script. That command runs, exits 0, and checks
@@ -298,6 +294,10 @@ until the first of them, the reduction step, existed.
 run.** Change a leg's printed line and the README excerpt moves in the same
 change. How the quote is held, and where the checker is shown to go red:
 [docs/design/verification.md, *The README's output excerpt*](docs/design/verification.md#the-readmes-output-excerpt).
+
+`--with-editable` is not optional - without it every test errors at collection
+on `No module named 'dagster_dex'`. Never `uv run --python X` without
+`--no-project`; it recreates a `.venv` here.
 
 ## The two drivers, and why passing the contracts is not enough
 
@@ -364,7 +364,7 @@ guards beside it, for a skipped criterion and for a contract nobody declined:
 2026-08-18 they do not.** CI runs the control on four interpreters and the
 engine at more versions than these three commands do
 ([docs/design/verification.md, *The axes CI runs*](docs/design/verification.md#the-axes-ci-runs)).
-They are still the right thing to run at a desk - the fastest path to the same
+The three are still the right thing to run at a desk - the fastest path to the same
 failures - but a green local run is a weaker claim than a green pipeline, the
 opposite of what the old sentence implied.
 
@@ -434,8 +434,8 @@ matrix to imply.
 required status check on an organisation ruleset, matched by context string. A
 `strategy.matrix` on a job called `tests` renames its contexts to `tests (3.10)`
 and so on, and the required context never reports - a required check that
-never reports never passes, so every pull request waits on it. The gate goes
-stuck rather than red. Renaming it means editing the organisation ruleset in
+never reports never passes, so every pull request waits on it. The gate would
+go stuck rather than red. Renaming it means editing the organisation ruleset in
 the same change.
 
 ## The dependency pin, and why there are two of them
@@ -453,9 +453,10 @@ the same change.
     package. That put it **outside** `tests/test_pin_coherence.py`, which
     matches on the package name: the one sentence here stating the tested
     version was the one site nothing checked, and would have gone stale at the
-    first bump unseen. Found by the bump. Fixed by making the sentence guardable rather than loosening
-    the guard, since a looser pattern would have to match a bare `==1.6.5`
-    anywhere and would find versions of unrelated things.
+    first bump unseen. Found by the bump. Fixed by making the sentence
+    guardable rather than loosening the guard, since a looser pattern would
+    have to match a bare `==1.6.5` anywhere and would find versions of
+    unrelated things.
   - **It is the demonstrated pin, and one of three engine axes, not the only
     version the package runs against.** `engine-ends` runs the boundary suite
     and the upstream contract at the resolved floor and ceiling of the published
@@ -557,11 +558,11 @@ moves stand behind that rule, each paid for in this organisation:
   not an exemption.
   - Guarded by the estate's `pr-title` guard, vendored as
     `scripts/check_pr_title.py` and run by the `pr title` job in `checks.yml`,
-    advisory rather than ruleset-required. It is byte-compared from the
-    private side, the way the other two checks crossed the boundary, since a
-    public repository cannot resolve an action in a private one; until
-    2026-08-27 the rule was held by this text alone. Do not edit the vendored
-    copy here.
+    advisory rather than ruleset-required. It could not run here as a shared
+    action (a public repository cannot resolve an action in a private one), so
+    the rule was held by this text alone until 2026-08-27; it is now vendored
+    and byte-compared from the private side, the way the other two checks
+    crossed the boundary. Do not edit the vendored copy here.
   - Passing the guard is not the convention. The owner reads the title, so it
     is clear and concise, not a thesis: it says what was done to what, in plain
     words and the diff's own nouns, with no contrast clause, no *no X*
