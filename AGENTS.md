@@ -19,12 +19,12 @@ conformance suite - runs with dex-core **uninstalled**.
 
 The engine-free control (the `python-floor` job in `checks.yml`, and the first
 test step of `publish.yml`'s `build`) runs the suite with the engine absent.
-**That control is not a speed split.** Add an `exmergo_dex_core` import to any
-other module and it goes red at collection. Merging it into a step that
-installs the engine, such as the boundary step below it in `build`, would
-delete the only thing checking the package's central claim.
+**That control is not a speed split.** An `exmergo_dex_core` import in any
+other module turns it red at collection. Merging it into a step that installs
+the engine, such as the boundary step below it in `build`, would delete the
+only check of the package's central claim.
 
-`tests/test_dex_bridge.py` additionally walks `dex.py`'s AST to assert it imports
+`tests/test_dex_bridge.py` also walks `dex.py`'s AST to assert it imports
 **public API only**, rather than trusting it. How both checks fail, and what the
 AST check does not read:
 [docs/design/verification.md, *The engine-absent control*](docs/design/verification.md#the-engine-absent-control).
@@ -38,10 +38,9 @@ AST check does not read:
 | `EditableProject.propose_edits()` | `EditableProject.write_edits()` |
 
 **This is not drift.** The package was designed on its own terms and owes nothing
-to dex-core's model; `dex.py` is the bridge, which is exactly why the coupling is
-one file. Upstream's tier-2 shape is two methods rather than one because their
-`maintain snapshot` already exposed two - a correction that applies to *their*
-tree, not this one.
+to dex-core's model; `dex.py` is the bridge, which is why the coupling is one
+file. Upstream's tier-2 shape is two methods because their `maintain snapshot`
+already exposed two - a correction for *their* tree, not this one.
 
 **The word "tier" is theirs.** It was in their storage seam before it reached the
 project seam. Never describe the tiering as this package's invention.
@@ -51,35 +50,46 @@ project seam. Never describe the tiering as this package's invention.
 `EditableDagsterProject` implements the write tier. `DagsterProject` does not,
 and must not be given the method.
 
-**It cannot be a flag or a runtime refusal.** `EditableProject` and
+**What can receive an edit is the declarations, not the models.** A model is a
+node in a running asset graph, regenerated on the next run. The declared keys
+and joins are hand-written, version-controlled YAML in dbt's schema-test
+spelling - which is what the declaration files were already written in - so
+the `unique` test `maintain reconcile` proposes lands where this package's own
+parser reads it back as a declared key.
+
+**The split cannot be a flag or a runtime refusal.** `EditableProject` and
 `PlacingProject` are both `runtime_checkable`, so they match on a method being
 *present*. Put `propose_edits` on the shared class and every instance claims the
-tier - including one built from an `artifact:`, which is a JSON file carrying
+tier - including one built from an `artifact:`, a JSON file carrying
 `{name: text}` with no directory behind it. That instance would have to refuse
-every edit at call time, and a caller finding out by receiving an empty result
-that looks like success is exactly what the tiers exist to prevent.
+every edit at call time, and a caller learning it from an empty result that
+looks like success is exactly what the tiers exist to prevent.
 
 So `project_from_context` picks the class: a **`declarations:` directory** gets
 the editable one, and everything else does not. `tests/test_dex_bridge.py` asserts
 all four cases.
 
-**This used to read "a live graph *plus* a `declarations:` directory", and the
-live graph is no longer part of it.** A `declarations:` directory named beside an
-`artifact:` reaches tier 3 too, which is what made the write tier reachable for
-the deployment shape that had it and could not use it. The tier still turns on
-having somewhere for an edit to land; what changed is that the graph is not the
-only way to have one.
+**This used to read "a live graph *plus* a `declarations:` directory"; the live
+graph is no longer part of it.** A `declarations:` directory named beside an
+`artifact:` reaches tier 3 too, which made the write tier reachable for the
+deployment shape that had it and could not use it. The tier still turns on
+having somewhere for an edit to land; the graph is no longer the only way to
+have one.
 
-**Two directory contracts, stated because consumers build on them.** A missing
-directory is refused by name and an EMPTY one is accepted at the full tier -
-the asymmetry is deliberate (a provisioning order can create the directory
-before its first content arrives; a missing directory means a wrong path, an
-empty one a true state), and tightening the empty arm is a breaking change to
-that order, not a tidier default. And the directory's PARENT is the project
-root - keys are `<directory-name>/<file>` relative to it, downstream tooling
-stores plans relative to it, so changing the derivation relocates every stored
-plan's `project_dir`. Both are pinned in `tests/test_dex_bridge.py`; the pins
-are the guarantee's home, so a change goes red here rather than in a consumer.
+**Two directory contracts, stated because consumers build on them.**
+
+- **A missing directory is refused by name and an EMPTY one is accepted at the
+  full tier.** The asymmetry is deliberate: a provisioning order can create the
+  directory before its first content arrives, and a missing directory means a
+  wrong path, an empty one a true state. Tightening the empty arm is a
+  breaking change to that order, not a tidier default.
+- **The directory's PARENT is the project root.** Keys are
+  `<directory-name>/<file>` relative to it and downstream tooling stores plans
+  relative to it, so changing the derivation relocates every stored plan's
+  `project_dir`.
+
+Both are pinned in `tests/test_dex_bridge.py`; the pins are the guarantee's
+home, so a change goes red here rather than in a consumer.
 
 **The directory SUPERSEDES the declaration text the artifact carries, and it
 has to. Do not "fix" this into the artifact keeping its declarations.** That was
@@ -99,17 +109,10 @@ the same defect pointing the other way. And the cost argument never covered
 declarations - `artifact:` exists to avoid importing a code location, and reading
 YAML needs neither an import nor an orchestrator.
 
-**What can receive an edit is the declarations, not the models.** A model is a
-node in a running asset graph, regenerated on the next run. The declared keys
-and joins are hand-written, version-controlled YAML in dbt's schema-test
-spelling - which is what these files were already written in - so the `unique`
-test `maintain reconcile` proposes lands where this package's own parser reads it
-back as a declared key.
-
 **Placement answers one kind and declines the rest.** `SCHEMA_YML` resolves;
 every other `EditKind` is `None`, and that is a complete answer rather than a
 partial implementation - upstream's protocol names this exact shape as what it
-was built for. Two consequences worth knowing before changing anything here:
+was built for. Two consequences to know before changing anything here:
 
 - `edit_path`'s `model` is the **warehouse table**, not our model name. Since
   #179 a model carries its relation where the asset's `dagster/table_name`
@@ -126,11 +129,12 @@ was built for. Two consequences worth knowing before changing anything here:
   warning and no edit, which is upstream refusing to guess.
 
 **Two dead reasons, so nobody re-derives them.** This section used to call the
-decline structural, on the grounds that a reduction has no source of truth that
-can receive an edit - retracted in the code on 2026-08-09 and left standing here
+decline structural, since a reduction has no source of truth that can receive
+an edit - retracted in the code on 2026-08-09 and left standing here
 regardless. Then it stayed declined because dex could not route an edit to a
-non-dbt format; both blockers this package filed (`exmergo/dex#257`, `exmergo/dex#258`)
-closed on 2026-08-11 under our own merged `exmergo/dex#263`.
+non-dbt format; both blockers this package filed (`exmergo/dex#257`,
+`exmergo/dex#258`) closed on 2026-08-11 under our own merged
+`exmergo/dex#263`.
 
 ## `load()` was required by two callers and declared by no protocol - fixed upstream, lesson kept
 
@@ -141,10 +145,10 @@ it and no shipped conformance contract exercised it; this package filed that
 as `exmergo/dex#328`, and 1.7.0 declared `load()` on `PlacingProject` (their
 argument: both call sites reach it only for a placing format).
 
-=> **The lesson stands even though the gap is closed: a format can pass every
-assertion upstream ships and fail at the first real reconcile.**
-`EditableDexProject.load()` predates the declaration - it exists because the
-callers need it, not because the contract asked.
+=> **The lesson outlives the gap: a format can pass every assertion upstream
+ships and fail at the first real reconcile.** `EditableDexProject.load()`
+predates the declaration - it exists because the callers need it, not because
+the contract asked.
 
 The suite asserts the read-only arm's decline **negatively** - `not
 isinstance(project, EditableProject)` - so reaching tier 3 by accident is caught
@@ -162,25 +166,24 @@ and separately, because it sits *beside* the tiers rather than inside them:
   carry it. A lossy mapping that cannot disclose itself is the failure it exists
   to prevent: an empty `files` compared against an empty `files` reads as "no file
   drift" rather than as "this cannot be checked here".
-  - **Both halves need a loud arm and a quiet arm. This was got wrong once, and
-    it is now guarded - do not undo the guard.** Dropping `notes=` from the
+  - **Both halves need a loud arm and a quiet arm. This was got wrong once and
+    is now guarded - do not undo the guard.** Dropping `notes=` from the
     `SemanticLayer` constructor once left an entire suite green, because every
-    semantic assertion read the standalone `semantic_layer_notes()` function
-    rather than the layer object the value is set on. => **Assert on the layer,
-    not on the function that feeds it.** A test that reads the source of a value
+    semantic assertion read the standalone `semantic_layer_notes()` function,
+    not the layer object the value is set on. => **Assert on the layer, not on
+    the function that feeds it.** A test that reads the source of a value
     cannot see it failing to arrive at the destination.
-    - Both layers now carry both arms in `tests/test_dex_bridge.py`, asserted on
+    - Both layers carry both arms in `tests/test_dex_bridge.py`, asserted on
       the layer, and the guard has been shown to fire
       ([docs/design/verification.md, *Notes asserted on the layer*](docs/design/verification.md#notes-asserted-on-the-layer)).
       A new test would be a second copy of a working one.
 - **`path` is `None`, never `""`.** The empty string was an undocumented
   sentinel, named as one by the release that made the field optional. A
   regression test guards it, because `""` validates fine and would go unnoticed.
-  - It is no longer always `None`. `ExternalSource.declared_in` existed and was
-    never set, so the mapping carried a field whose value was absent by
-    construction; a source read out of a directory now names the file it came
-    from. Text handed over in memory still gets `None`, and must: a bare model
-    name is not a place.
+  - It is not always `None`. `ExternalSource.declared_in` existed and was
+    never set, so the mapping carried a field absent by construction; a source
+    read out of a directory now names the file it came from. Text handed over
+    in memory still gets `None`, and must: a bare model name is not a place.
 - **A declaration key is `<directory>/<file>`, and it was the bare stem.** The
   three source mappings use it as an origin label in notes - except
   `parse_source_declarations`, which reads it as **the name of the model doing
@@ -213,8 +216,8 @@ DEX_UPSTREAM_CONTRACT_REQUIRED=1 uv run --no-project --with-editable . \
   python -m pytest tests/test_upstream_contract.py -p no:cacheprovider
 ```
 
-Plus the following checks, which are not pytest. They do not share a CI job:
-the type check, the first three `examples/` commands and the README excerpt
+Plus the checks below, which are not pytest and do not share a CI job: the
+type check, the first three `examples/` commands and the README excerpt
 check that reads the third one's output run in `suite`, the fourth `examples/`
 command runs in each cell of `engine-ends`, and the two power-of-ten commands
 run in `power of ten` (`suite` and `power of ten` are the literal `name:` of a
@@ -271,13 +274,13 @@ uv run --no-project --python 3.13 --with-editable '.[dex]' --with 'dagster>=1.13
   python examples/run_declared_key_checks.py
 ```
 
-The second line used to end `python -c "..."`, with the ellipsis standing in for
-a script. **That is a command that runs, exits 0, and checks nothing** -
-`...` is a bare `Ellipsis`, so Python evaluates it and succeeds. A reader
-copying it saw the same exit code CI produces and had installed an orchestrator
-to evaluate a constant. => **An elided command is worse than a missing one: it
-returns the answer you were looking for.** Every command in this file is
-runnable verbatim now, which was checked by running all of them. What
+**An elided command is worse than a missing one: it returns the answer you
+were looking for.** The second line used to end `python -c "..."`, with the
+ellipsis standing in for a script. That command runs, exits 0, and checks
+nothing - `...` is a bare `Ellipsis`, so Python evaluates it and succeeds. A
+reader copying it saw the exit code CI produces and had installed an
+orchestrator to evaluate a constant. Every command in this file is runnable
+verbatim now, which was checked by running all of them. What
 `tests/test_documented_commands.py` holds every documented command to is in
 [docs/design/verification.md, *Documented commands*](docs/design/verification.md#documented-commands).
 
@@ -309,10 +312,10 @@ REFUSED when a human edited the file behind a second plan. Both run in
 defect on record.** Measured on 2026-10-30 at both ends of the published range
 (1.8.0 and 1.16.6), dex-core's `EditableProjectContract` and
 `PlacingProjectContract` fail on each of the seven: the three that got past
-them at 1.6.6, and the write-path driver's four. The drivers' claim is the route a host takes, the
-built wheel, the entry-point scan and dex's own reconcile, plan and apply,
-which no contract takes. The measurement, the engine each half of it ran
-against, and what each driver's legs assert:
+them at 1.6.6, and the write-path driver's four. The drivers' claim is the
+route a host takes - the built wheel, the entry-point scan and dex's own
+reconcile, plan and apply - which no contract takes. The measurement, the
+engine each half of it ran against, and what each driver's legs assert:
 [docs/design/verification.md, *What the shipped contracts catch, and what the drivers add*](docs/design/verification.md#what-the-shipped-contracts-catch-and-what-the-drivers-add).
 
 Run either by hand:
@@ -329,11 +332,11 @@ uv run --no-project --with-editable . \
 
 **The write-path driver bails after leg 1 when the tier is not reached**, on
 purpose: do not remove the bail. It runs the round trip twice, legs 1-6 on the
-live-graph path and legs 7-15 on the artifact transport, and the second half is
-not a copy to be deleted.
+live-graph path and legs 7-15 on the artifact transport; the second half is not
+a copy to be deleted.
 
-**The bail bounds what calibration can prove.** A mutation can only be shown to
-fire the earliest leg it breaks, so scope a calibration mutation to one route,
+**The bail bounds what calibration can prove.** A mutation can be shown to fire
+only the earliest leg it breaks, so scope a calibration mutation to one route,
 or it proves nothing about the other. Leg 11's pin assertion is a backstop no
 mutation reaches. => **An assertion written for a defect is not evidence the
 defect is caught there.** Why, leg by leg:
@@ -346,10 +349,10 @@ rather than assumed: the core suite is green on 3.10, 3.11, 3.12 and 3.13.
 
 **The `[dex]` extra cannot install on 3.10** - `exmergo-dex-core` requires
 `>=3.11`. That is a supported configuration, not a hole: on 3.10 you get the
-model, the reduction, the conformance contract and `artifact.dumps`, which is
-enough to write a reduced project that a machine on 3.11+ reads with the engine.
-The artifact transport exists for exactly that split, so **the floor is set by
-the core rather than by the heaviest extra.** Do not raise it to match the extra.
+model, the reduction, the conformance contract and `artifact.dumps`, enough to
+write a reduced project that a machine on 3.11+ reads with the engine. The
+artifact transport exists for exactly that split, so **the floor is set by the
+core, not by the heaviest extra.** Do not raise it to match the extra.
 
 **`DEX_UPSTREAM_CONTRACT_REQUIRED=1` is what makes step 3 a signal.** Without
 it the file skips itself when the upstream contract is unimportable - right at a
@@ -361,9 +364,9 @@ guards beside it, for a skipped criterion and for a contract nobody declined:
 2026-08-18 they do not.** CI runs the control on four interpreters and the
 engine at more versions than these three commands do
 ([docs/design/verification.md, *The axes CI runs*](docs/design/verification.md#the-axes-ci-runs)).
-The three above are still the right thing to run at a desk - they are the
-fastest path to the same failures - but a green local run is now a weaker claim
-than a green pipeline, which is the opposite of what the old sentence implied.
+The three are still the right thing to run at a desk - the fastest path to the same
+failures - but a green local run is a weaker claim than a green pipeline, the
+opposite of what the old sentence implied.
 
 To reproduce an axis locally, resolve the ends the way CI does rather than typing
 versions in, and substitute one into steps 2 and 3:
@@ -380,11 +383,10 @@ fails rather than skips, so a forgotten install reads red.
 
 ## What CI runs that these three do not
 
-**Two promises were asserted in prose and measured only when somebody
-remembered.** `requires-python = ">=3.10"` and the `[dex]` extra's
-compatible-release range were both verified by a hand-run matrix at each
-release. A step that has to be remembered is not a control, so both are now jobs.
-What each job proves, and how it fails:
+**A step that has to be remembered is not a control.** The promises
+`requires-python = ">=3.10"` and the `[dex]` extra's compatible-release range
+were both asserted in prose and verified by a hand-run matrix at each release,
+so both are now jobs. What each job proves, and how it fails:
 [docs/design/verification.md, *The axes CI runs*](docs/design/verification.md#the-axes-ci-runs).
 
 - **`python-floor`** runs the engine-free control on 3.10, 3.11, 3.12 and 3.13.
@@ -394,17 +396,16 @@ What each job proves, and how it fails:
   declared-key checks example under real Dagster at the floor and the ceiling of
   the published range, **resolved rather than listed** by
   `scripts/resolve_engine_range.py`. Never replace it with a hand-written list:
-  that is a registry making a claim about a moving set, and when upstream
+  that is a registry making a claim about a moving set - when upstream
   publishes a patch the promise widens, the matrix does not, and nothing goes
   red.
 - **`suite`** keeps the exactly-pinned steps. It is not folded into
-  `engine-ends`, because the exact pin and the published range are two different
-  claims - see the two-pins section below. Folding them would delete one.
+  `engine-ends`: the exact pin and the published range are two different
+  claims (see the two-pins section below), and folding them would delete one.
   It also keeps the literal `exmergo-dex-core==` strings where
   `test_pin_coherence.py` can see them; a `${{ matrix.version }}` expression is
   not a pin, so templating those steps would have shrunk that guard's corpus by
   two sites with no count changing to show it.
-
 - **`upstream main`** (its own file, `.github/workflows/upstream-main.yml`) runs
   the boundary file and the upstream contract against `exmergo/dex` **`main`**,
   daily, **red-only**: green is reported nowhere, and red opens one issue here
@@ -432,10 +433,10 @@ matrix to imply.
 **The job named `tests` is an aggregate, and the name is load-bearing.** It is a
 required status check on an organisation ruleset, matched by context string. A
 `strategy.matrix` on a job called `tests` renames its contexts to `tests (3.10)`
-and so on, at which point the required context never reports - and a required
-check that never reports never passes, so every pull request waits on it. The
-gate would go stuck rather than red. Renaming it means editing the organisation
-ruleset in the same change.
+and so on, and the required context never reports - a required check that
+never reports never passes, so every pull request waits on it. The gate would
+go stuck rather than red. Renaming it means editing the organisation ruleset in
+the same change.
 
 ## The dependency pin, and why there are two of them
 
@@ -448,14 +449,14 @@ ruleset in the same change.
   minor, not a patch -- a consumer on the older engine stays on the older
   package.
 - **Tested** (CI and the commands above): `exmergo-dex-core==1.8.0`, exactly.
-  - This line used to read ``==1.6.4``, naming the version without naming the
+  - This line used to read ``==1.6.4``, naming the version without the
     package. That put it **outside** `tests/test_pin_coherence.py`, which
-    matches on the package name - so the one sentence in this file that states
-    the tested version was the one site nothing checked, and it would have gone
-    stale at the first bump with nothing to catch it. Found by the bump. Fixed
-    by making the sentence guardable rather than by loosening the guard, since a
-    looser pattern would have to match a bare `==1.6.5` anywhere and would find
-    versions of unrelated things.
+    matches on the package name: the one sentence here stating the tested
+    version was the one site nothing checked, and would have gone stale at the
+    first bump unseen. Found by the bump. Fixed by making the sentence
+    guardable rather than loosening the guard, since a looser pattern would
+    have to match a bare `==1.6.5` anywhere and would find versions of
+    unrelated things.
   - **It is the demonstrated pin, and one of three engine axes, not the only
     version the package runs against.** `engine-ends` runs the boundary suite
     and the upstream contract at the resolved floor and ceiling of the published
@@ -500,13 +501,13 @@ found.
   gave is dead, so do not re-derive it:** re-cutting would NOT change what
   their attestations name, which is the ref and the commit, never the tag
   object (read off the 0.6.2 wheel's certificate). Two things in that step
-  look like gaps and are not, so do not "fix" them; the step's comment gives the reasons. It has
-  **no `git fetch` of the tag**, because checkout already delivers the signed
-  tag object bound to `github.sha` and a forced re-fetch would undo that. And
-  the file is **not the trust anchor**, because it comes from the tagged
-  commit just as the workflow does; a stranger anchors on the account's key on
-  GitHub (README, *Verifying a release*). A key rotation edits that file in
-  the same change, the way its header says.
+  look like gaps and are not, so do not "fix" them (the step's comment gives
+  the reasons). It has **no `git fetch` of the tag**: checkout already
+  delivers the signed tag object bound to `github.sha`, and a forced re-fetch
+  would undo that. And the file is **not the trust anchor**: it comes from the
+  tagged commit just as the workflow does, and a stranger anchors on the
+  account's key on GitHub (README, *Verifying a release*). A key rotation
+  edits that file in the same change, the way its header says.
 - The rehearsal is the `rehearse` job in the same workflow: `workflow_dispatch`
   only, TestPyPI, with its **own** `testpypi` environment and publisher - a Trusted
   Publisher matches on environment name, so the two identities cannot share one. It
@@ -555,13 +556,13 @@ moves stand behind that rule, each paid for in this organisation:
   body. Issues take the type their fix would take; an issue arguing a fork
   rather than naming work is `argument:`. Probe PRs say `probe:` - a type,
   not an exemption.
-  - The estate's `pr-title` guard could not run here as a shared action (a
-    public repository cannot resolve an action in a private one), so the rule
-    was held by this text alone until 2026-08-27. It is now vendored the same
-    way the other two checks crossed the boundary: `scripts/check_pr_title.py`
-    plus the `pr title` job in `checks.yml`, byte-compared from the private
-    side, advisory rather than ruleset-required. Do not edit the vendored copy
-    here.
+  - Guarded by the estate's `pr-title` guard, vendored as
+    `scripts/check_pr_title.py` and run by the `pr title` job in `checks.yml`,
+    advisory rather than ruleset-required. It could not run here as a shared
+    action (a public repository cannot resolve an action in a private one), so
+    the rule was held by this text alone until 2026-08-27; it is now vendored
+    and byte-compared from the private side, the way the other two checks
+    crossed the boundary. Do not edit the vendored copy here.
   - Passing the guard is not the convention. The owner reads the title, so it
     is clear and concise, not a thesis: it says what was done to what, in plain
     words and the diff's own nouns, with no contrast clause, no *no X*
@@ -586,9 +587,9 @@ moves stand behind that rule, each paid for in this organisation:
     self-test first. It is a **vendored copy**, byte-compared from the private
     side like the checks above. **Never edit it here.** Run it by hand with
     `python scripts/check_deploy_label.py --labels-json '["deploy:none"]'`.
-  - The remedy for a red is to apply the label: the job listens for `labeled`
-    and `unlabeled`, so it re-runs by itself. The red run stays on the commit
-    beside the green one; read the latest run of the job.
+  - A red is cleared by applying the label: the job listens for `labeled` and
+    `unlabeled` and re-runs by itself. The red run stays on the commit beside
+    the green one; read the latest run of the job.
   - Advisory, not ruleset-required: count the required contexts with
     `gh api repos/catincloud-labs/dagster-dex/rules/branches/main` before
     assuming a red here blocks a merge.
@@ -612,8 +613,8 @@ moves stand behind that rule, each paid for in this organisation:
   a close you mean goes in the body with its trailer.
   - Guarded by `scripts/check_closing_keywords.py`, as a `commit-msg` hook and
     again in CI, where the `closing keywords` job scans the PR body, the PR
-    title and every commit message. **Enable the hook per clone - it does not install itself -
-    unless the clone already sets a hooks directory.** If
+    title and every commit message. **Enable the hook per clone - it does not
+    install itself - unless the clone already sets a hooks directory.** If
     `git config --get core.hooksPath` prints a value (it reads every scope, so
     a global setting counts), keep it: that hooks directory is expected to run
     `.githooks/commit-msg` itself, and if its `commit-msg` does not, add that
@@ -805,6 +806,9 @@ heading of its own, after the block.
 `tests/test_ascii_only.py`, which runs in the control step and checks every file
 `git ls-files` reports, so it holds for files nobody has written yet.
 
+Use `-` for an em-dash, or restructure: a colon, a comma, or parentheses usually
+say it better. Use `=>` for an arrow and `...` for an ellipsis.
+
 Two reasons, and they fail differently:
 
 - **Encoding, observed rather than predicted.** The package summary once carried
@@ -820,9 +824,6 @@ The private repositories in this estate keep their emoji taxonomy, deliberately.
 A red circle meaning "this will bite you" is real signal for a reader who knows
 the convention, and that convention does not travel to strangers. **The rule is
 scoped to what is published, not to how the estate writes.**
-
-Use `-` for an em-dash, or restructure: a colon, a comma, or parentheses usually
-say it better. Use `=>` for an arrow and `...` for an ellipsis.
 
 **No exemption, since 2026-09-07.** `scripts/check_verification_section.py` was
   exempt until then: a vendored copy compared **byte-for-byte** against
