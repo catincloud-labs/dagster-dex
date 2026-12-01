@@ -158,9 +158,9 @@ re-vendor is a defect at the source, and that test is the first to see it.
   approving review from a code owner of each file it changes.
   `.github/CODEOWNERS` names the maintainer on every path, and a second code
   owner beside the maintainer on the seam files: there, either one's approval
-  counts, and any other path needs the maintainer's. Since 2026-10-20 a
-  repository ruleset lets only the maintainer update `main`, so once your pull
-  request is approved it waits for the maintainer to merge it, and write access
+  counts, and any other path needs the maintainer's. An organisation ruleset
+  lets only the maintainer update `main`, so once your pull request is
+  approved it waits for the maintainer to merge it, and write access
   does not change that. Anyone can read the two rules this rests on, with no
   account at `https://api.github.com/repos/catincloud-labs/dagster-dex/rules/branches/main`
   or signed in with `gh api repos/catincloud-labs/dagster-dex/rules/branches/main`:
