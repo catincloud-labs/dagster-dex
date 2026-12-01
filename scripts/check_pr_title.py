@@ -178,7 +178,7 @@ def judge_form(line: str, commit: bool = False) -> list[str]:
         why, body = "A commit subject lands on the default branch as written", "the commit body"
     else:
         types, prefix, noun = TYPES, PREFIX, "title"
-        why, body = "A PR title is the merge commit history cites as #N", "the PR body"
+        why, body = "A PR title lands in the commit that history cites as #N", "the PR body"
     problems: list[str] = []
     m = prefix.match(line)
     if not m:
