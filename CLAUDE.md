@@ -10,3 +10,5 @@ source; this file must never grow a second copy of anything in it, because two
 copies of a rule is one rule and one stale claim.
 
 @AGENTS.md
+
+The import above loads only when a session starts in this directory. If your working directory is below it, read `AGENTS.md` beside this file before you act.

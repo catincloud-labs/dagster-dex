@@ -526,23 +526,26 @@ found.
 
 ## Verification method
 
-A control observed only to pass has not been shown to be a control. Four
-moves stand behind that rule, each paid for in this organisation:
+A control observed only to pass has not been shown to be a control. Each move
+below was paid for here:
 
-- **Calibrate on both arms first.** Before reading an instrument's answer about
-  the subject, show it report the defect on a case you built to have it, and
-  report clean on a case you built not to, in the shape of the defect it is
-  for. A refusal on a day when nothing could have passed is not a calibration.
+- **Calibrate on both arms first.** Before reading an instrument's answer, show
+  it fire on a planted defect and stay quiet on a clean case, each shaped like
+  the defect it is for. A plant it cannot match shows only that the search ran;
+  a refusal on a day nothing could pass calibrates nothing.
 - **A count is not an attribution.** Before a number names a cause, map it to
-  the identities it counts, and ask what else produces the same reading. The
-  count that matches the prediction is the one least likely to be checked.
-- **Independence lives in the premise, not the author.** A second check that
-  shares the first one's assumption agrees with it for the same reason. Vary
-  the method: parse a different way, or enumerate a superset and subtract.
+  the identities it counts and ask what else gives that reading; the count
+  matching the prediction is the least likely to be checked.
+- **Independence lives in the premise, not the author.** A second check sharing
+  the first one's assumption agrees for the same reason. Vary the method: parse
+  another way, or enumerate a superset and subtract.
 - **Empty and blind are the same input.** An empty list, a zero or a missing
-  line is also what an unauthorised, filtered or never-run read returns. Run a
-  positive control, a query that must return something, before reading
-  absence as a fact.
+  line is also what an unauthorised, filtered or never-run read returns. Before
+  reading absence, run a positive control: a query that must return something.
+- **A probe does not emit or perform what it observes.** A read that prints an
+  alert's marker fires the alert; a write sent to learn a contract does the act.
+  Print counts, labels and timestamps; learn a write's contract from
+  documentation or a disposable subject.
 
 ## Change workflow
 
@@ -551,11 +554,10 @@ moves stand behind that rule, each paid for in this organisation:
   body explaining *why*.
 - **A title is a git artifact. PR and issue titles take the commit form:**
   `type(scope): summary` - lowercase after the colon, one clause, at most 100
-  characters, no trailing period. A PR title becomes the squash commit's
-  subject, which history cites as `#N`; the full sentence belongs in the
-  body. Issues take the type their fix would take; an issue arguing a fork
-  rather than naming work is `argument:`. Probe PRs say `probe:` - a type,
-  not an exemption.
+  characters, no trailing period. A PR title lands in the commit that history
+  cites as `#N`; the full sentence belongs in the body. Issues take the type
+  their fix would take; an issue arguing a fork rather than naming work is
+  `argument:`. Probe PRs say `probe:` - a type, not an exemption.
   - Guarded by the estate's `pr-title` guard, vendored as
     `scripts/check_pr_title.py` and run by the `pr title` job in `checks.yml`,
     advisory rather than ruleset-required. It could not run here as a shared
@@ -606,11 +608,12 @@ moves stand behind that rule, each paid for in this organisation:
     should expect. Do not re-add the link, and do not merge the two lines: the
     first stays a byte-identical prefix of the shared one.
 - **Never put a `close` / `fix` / `resolve` verb immediately before `#N`** in a
-  commit message or PR body unless you mean it - including inside backticks, and
-  including in a sentence warning against it. Only *adjacency* fires, so "part of
-  #N" and "refs #N" are safe. **In a PR title, never, even when you mean it:** a
-  title becomes the squash commit's subject and holds no `Autoclose:` trailer, so
-  a close you mean goes in the body with its trailer.
+  commit message or PR body unless you mean it - including in a sentence warning
+  against doing it, and including inside backticks. Only *adjacency* fires, so
+  "part of #N" and "refs #N" are safe. When you do mean it, add an
+  `Autoclose: #N` trailer enumerating exactly what closes. A PR title is refused
+  even when you mean it: it becomes part of a commit's message and holds no
+  trailer, so a close you mean goes in the body.
   - Guarded by `scripts/check_closing_keywords.py`, as a `commit-msg` hook and
     again in CI, where the `closing keywords` job scans the PR body, the PR
     title and every commit message. **Enable the hook per clone - it does not
@@ -621,7 +624,7 @@ moves stand behind that rule, each paid for in this organisation:
     call there. Otherwise run `git config core.hooksPath .githooks`. The
     command sets this clone's value with no warning, replacing a local one and
     overriding a global one, so on a clone that had a directory it stops every
-    other hook that directory ran here (#172). This bullet is the rule's one
+    other hook that directory ran here (#172). This section is the rule's one
     home; `CONTRIBUTING.md` and the header of `.githooks/commit-msg` point
     here.
   - Check a draft before pushing: `python scripts/check_closing_keywords.py <file>`
@@ -691,17 +694,17 @@ moves stand behind that rule, each paid for in this organisation:
 ### Merging, the cold review and the record
 
 Rules for a session's own pull requests. The owner ruled the stop, the merge
-method, the default against closing, the cold review, when a pull request
-leaves draft, the issue-correction rule and a value's one home; the rest is practice sessions
-learned, most of it after a wrong post had to be corrected. This subsection,
-the title sub-bullet above, *Verification method* and *The owner's workstation*
-are kept byte-identical across the organisation's unarchived repositories:
-change them everywhere or nowhere. The organisation's shared-section judge
-checks that these blocks agree when it is run; it does not read the rule in
-the next sentence. Every block an
-`AGENTS.md` says is kept byte-identical holds only its shared text and is
-never the last section in its file; a repository's own text goes under a
-heading of its own, after the block.
+method, the default against closing, the cold review, when a pull request leaves
+draft, the issue-correction rule and a value's one home; the rest is practice
+sessions learned, mostly from corrected posts. This subsection, the title and
+closing-verb rules' parent bullets and the title sub-bullet above, *Verification
+method* and *The owner's workstation* are kept byte-identical across the
+organisation's unarchived repositories: change them everywhere or nowhere. The
+organisation's shared-section judge checks that these blocks agree when it is
+run; it does not read the rule in the next sentence. Every block an `AGENTS.md`
+says is kept byte-identical holds only its shared text and is never the last
+section in its file; a repository's own text goes under a heading of its own,
+after the block.
 
 - **A session opens the pull request and stops.** It does not merge, deploy
   or widen a token's reach without the owner's word in that session. A
@@ -719,7 +722,7 @@ heading of its own, after the block.
   pull request's number with `"stack":null`. The number is the read's
   positive control: a pull request in no stack carries no `stack` field, so a
   bare `--jq .stack` prints an empty line whatever the truth. No stacked pull
-  request has been read this way since the estate's one stack was dissolved.
+  request has been read this way since the one stack was dissolved.
 - **The organisation's merge judge reads the preconditions that have a
   source.** It reads that the pull request is open and not a draft, that its
   `stack` is null beside its number, that the latest run of every required
@@ -730,12 +733,11 @@ heading of its own, after the block.
   and its dispositions, the merge method, what the merge closes, and how the
   branch met `main`. A ready verdict is not the owner's word.
 - **A squash lands the pull request's title and body on `main`, and not its
-  branch commits.** In a public repository the squash commit's message is the
-  pull request's title and body, so the evidence the body carries is in
-  `main`'s history. A branch commit that a body, a review, a comment or an
-  edge-case record names is named with its pull ref beside it,
-  `pull/<n>/head`, and is re-read after `git fetch origin pull/<n>/head`,
-  since a clone of `main` does not hold it.
+  branch commits.** In a public repository, which squashes, the body's evidence
+  is in `main`'s history, and a branch commit that a body, a review, a comment
+  or an edge-case record names is named with its pull ref beside it,
+  `pull/<n>/head`, and is re-read after `git fetch origin pull/<n>/head`, since
+  a clone of `main` does not hold it.
 - **A merge closes nothing by default.** The owner's rule is that a pull
   request does not close an issue without a clear reason. The body carries
   `Autoclose: none`, and the issue is closed by hand once the reading its
@@ -745,11 +747,11 @@ heading of its own, after the block.
 - **One cold review per pull request, before it leaves draft or merges.** The
   reviewer shares none of the author's context and is not an automated review
   command: it gets the pull request number, the issue or ruling it builds
-  against, this file's binding sections and the commands to run, and it runs
-  them against the head and against `main`. Its findings are posted as a
-  comment on the pull request. That comment names the model effort the review
-  ran at: medium by default, or another effort when one is chosen. Each
-  finding is closed as taken, with the fixing commit, or declined, with the
+  against, this file's binding sections and the commands to run, and runs them
+  against the head and against `main`. Its findings are posted as a comment on
+  the pull request. That comment names the effort the review was briefed at,
+  medium by default, and the effort the reviewer reports, where that differs.
+  Each finding is closed as taken, with the fixing commit, or declined, with the
   reason, against the review's own checks re-run at the new head, in that
   comment or in a dispositions comment after it. A second review happens only
   when the owner asks for one.
@@ -784,15 +786,16 @@ heading of its own, after the block.
   board.
 - **A claim a session posted on an issue, wrong when it was posted, is
   corrected by a follow-up comment** that cites the comment it corrects, not by
-  editing it. A draft pull request's body is edited freely, with no note of
-  what changed; once it has left draft, its body may be corrected in place,
+  editing it. A draft pull request's body is edited freely, with no note;
+  once it has left draft, its body may be corrected in place,
   with a visible dated note saying what changed.
 - **A ruling given in a session becomes a record once it is a comment on the
   issue it decides,** carrying the owner's words and posted before the pull
   request that cites it.
 - **Read the thread before posting to it.** Re-fetch an issue's comments
-  immediately before posting a proposal, a ruling or a question there, and
-  quote a comment you cite, by its id, rather than a summary of it.
+  immediately before posting a proposal, a ruling or a question there, and read
+  every one since your last read. Quote a comment you cite by its id, not a
+  summary of it.
 - **A return to another repository's issue carries the merge commit and its
   `mergedAt`.**
 - **A branch with a pull request is brought up to `main` by merging `main`
@@ -843,47 +846,45 @@ and Windows PowerShell 5.1 side by side. Each trap below was read there on
 2026-10-12 and has been paid for at least once; re-read one before relying on
 it.
 
-- **A command handed to the owner runs in either shell.** One command per
-  block; paths as `C:/...`; no `&&`, `||`, `;` chains, `$VAR`, `$(...)`,
-  heredocs, `2>/dev/null` or line continuations. A command that needs Git Bash
-  says so on the line above it, or comes with its PowerShell twin. A Windows
-  command with `/flag` arguments (`schtasks`, `reg`) is marked as PowerShell. A
-  handed-over `gh` command names `--repo <owner>/<repo>`, and a handed-over
-  `ssh` command reaches one host.
-- **Never run `python -`,** which reads its program from standard input. Here
-  it can hang until it is killed, with an empty heredoc or `</dev/null` as its
-  input, or end silently having done nothing, and a script fed to it is
-  decoded as cp1252. A Claude Code hook on the workstation refuses its plain
-  spellings, including those with interpreter options before the `-`
-  (`python -I -`, `python -X utf8 -`), which hang the same way. It misses
-  others, such as one quoted inside another command (`bash -c 'python -'`) or
-  one whose `-` is on a continued line. Write a script,
-  a commit message or a pull request body to a file and use it by path
-  (`python <file>`, `git commit -F <file>`, `gh pr create --body-file <file>`).
-  A heredoc through an agent's shell can halve backslashes, so text that holds
-  one goes through a file too.
+- **A command handed to the owner runs in either shell.** One command per block;
+  paths as `C:/...`; no `&&`, `||`, `;` chains, `$VAR`, `$(...)`, heredocs,
+  `2>/dev/null`, line continuations or placeholders: a missing value is printed
+  by a command handed over first. A command needing Git Bash says so on the line
+  above it or comes with its PowerShell twin. A Windows command with `/flag`
+  arguments (`schtasks`, `reg`) is marked as PowerShell. A `gh` command names
+  `--repo <owner>/<repo>`, and an `ssh` command reaches one host.
+- **Never run `python -`,** which reads its program from standard input: here it
+  can hang until killed, even on an empty heredoc or `</dev/null`, or end
+  silently having done nothing, and a script fed to it is decoded as cp1252. A
+  Claude Code hook on the workstation refuses its plain spellings, interpreter
+  options before the `-` included (`python -I -`, `python -X utf8 -`), and
+  misses others, such as `bash -c 'python -'` or a `-` on a continued line.
+  Write a script, a commit message or a pull request body to a file and use it
+  by path (`python <file>`, `git commit -F <file>`,
+  `gh pr create --body-file <file>`). A heredoc through an agent's shell can
+  halve backslashes, so text holding one goes through a file too.
 - **Git Bash rewrites path-shaped arguments.** Set `MSYS_NO_PATHCONV=1` on the
   one command that passes a `rev:path`, a `/`-leading pattern or a `/flag`.
   Never export it: it breaks `/c/...` paths for the rest of the shell. A
-  rewritten argument fails quietly, so a probe through it can print an empty
-  answer that looks real.
-- **Git Bash `grep` cannot see a carriage return,** so a CR count from it is
-  wrong in either direction. Check line endings with `git ls-files --eol` or a
-  byte count in Python, and have Python write LF explicitly: bytes, or
-  `newline` set to a line feed.
-- **`jq` is not installed** (read 2026-10-13: `jq --version` prints an error
-  in either shell, where `python --version` prints a version; `command -v jq`
-  is no check in PowerShell, which runs it as `Get-Command -Verb jq` and
-  prints nothing whether or not the tool exists). `gh --jq` works
-  because it is built into `gh`; everything else filters with `--jq`, `grep` or
-  Python.
+  rewritten argument fails quietly and can give an empty answer that looks real.
+- **Git Bash `grep` cannot see a carriage return,** so its CR count is wrong
+  either way. Check line endings with `git ls-files --eol` or a byte count in
+  Python, and have Python write LF explicitly: bytes, or `newline` set to a line
+  feed.
+- **`jq` is not installed** (read 2026-10-13: `jq --version` prints an error in
+  either shell, where `python --version` prints a version; `command -v jq` is no
+  check in PowerShell, which runs it as `Get-Command -Verb jq` and prints
+  nothing whether or not the tool exists). `gh --jq` works, built into `gh`;
+  filter with it, `grep` or Python.
 - **Python's default encoding here is cp1252,** so Python that prints
   non-ASCII runs as `python -X utf8`. A PowerShell 5.1 `Get-Content` and
   `Set-Content` round trip turns LF into CRLF, and mangles UTF-8 once either
   side names an encoding: never round-trip a tracked file through it.
+- **A secret is compared by hash, never by diff:** a masked diff can print the
+  whole value. Fetch a secret to a file, never to the terminal.
 - **An agent's permission layer may refuse an act** (a secret read, an `ssh`, a
   merge, a scheduled task). Do not retry it in another form: hand the owner the
-  exact command, one per block, and read the result back after it runs.
+  exact command, one per block, and read the result back.
 
 ## Tests merged to main
 
