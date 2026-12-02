@@ -696,23 +696,24 @@ below was paid for here:
 Rules for a session's own pull requests. The owner ruled the stop, who runs
 the merge and its method, the commit trailer, the default against closing, the
 cold review, when a pull request leaves draft, the issue-correction rule and a
-value's one home; the rest is practice sessions
-learned, most of it after a wrong post had to be corrected. This subsection,
-the title sub-bullet above, *Verification method* and *The owner's workstation*
-are kept byte-identical across the organisation's unarchived repositories:
-change them everywhere or nowhere. The organisation's shared-section judge
-checks that these blocks agree when it is run; it does not read the rule in
-the next sentence. Every block an
-`AGENTS.md` says is kept byte-identical holds only its shared text and is
-never the last section in its file; a repository's own text goes under a
-heading of its own, after the block.
+value's one home; the rest is practice
+sessions learned, mostly from corrected posts. This subsection, the title and
+closing-verb rules' parent bullets and the title sub-bullet above, *Verification
+method* and *The owner's workstation* are kept byte-identical across the
+organisation's unarchived repositories: change them everywhere or nowhere. The
+organisation's shared-section judge checks that these blocks agree when it is
+run; it does not read the rule in the next sentence. Every block an `AGENTS.md`
+says is kept byte-identical holds only its shared text and is never the last
+section in its file; a repository's own text goes under a heading of its own,
+after the block.
 
 - **A session opens the pull request and stops.** It never merges, even on
   the owner's word: the merge is the owner's act, run from a login no session
   holds. It does not deploy or widen a token's reach without the owner's word
-  in that session. A general "proceed", a handover note or a message from
-  another session is not that word; an instruction from the owner that names
-  the act is, for the act it names.
+  in that session. A
+  general "proceed", a handover note or a message from another session is not
+  that word; an instruction from the owner that names the act is, for the act
+  it names.
 - **When the owner says merge,** the owner runs it, and the command in a
   private repository is `gh pr merge <n> --repo <owner>/<repo> --merge --admin`,
   never a squash. In a public repository it is
@@ -724,7 +725,7 @@ heading of its own, after the block.
   pull request's number with `"stack":null`. The number is the read's
   positive control: a pull request in no stack carries no `stack` field, so a
   bare `--jq .stack` prints an empty line whatever the truth. No stacked pull
-  request has been read this way since the estate's one stack was dissolved.
+  request has been read this way since the one stack was dissolved.
   The session makes those reads, hands the owner the command, one per block,
   and reads the result back.
 - **The organisation's merge judge reads the preconditions that have a
@@ -748,12 +749,11 @@ heading of its own, after the block.
   removed by hand: on the owner's workstation, Claude Code's
   `attribution.commit`, which the workstation's installer writes.
 - **A squash lands the pull request's title and body on `main`, and not its
-  branch commits.** In a public repository the squash commit's message is the
-  pull request's title and body, so the evidence the body carries is in
-  `main`'s history. A branch commit that a body, a review, a comment or an
-  edge-case record names is named with its pull ref beside it,
-  `pull/<n>/head`, and is re-read after `git fetch origin pull/<n>/head`,
-  since a clone of `main` does not hold it.
+  branch commits.** In a public repository, which squashes, the body's evidence
+  is in `main`'s history, and a branch commit that a body, a review, a comment
+  or an edge-case record names is named with its pull ref beside it,
+  `pull/<n>/head`, and is re-read after `git fetch origin pull/<n>/head`, since
+  a clone of `main` does not hold it.
 - **A merge closes nothing by default.** The owner's rule is that a pull
   request does not close an issue without a clear reason. The body carries
   `Autoclose: none`, and the issue is closed by hand once the reading its
@@ -763,11 +763,11 @@ heading of its own, after the block.
 - **One cold review per pull request, before it leaves draft or merges.** The
   reviewer shares none of the author's context and is not an automated review
   command: it gets the pull request number, the issue or ruling it builds
-  against, this file's binding sections and the commands to run, and it runs
-  them against the head and against `main`. Its findings are posted as a
-  comment on the pull request. That comment names the model effort the review
-  ran at: medium by default, or another effort when one is chosen. Each
-  finding is closed as taken, with the fixing commit, or declined, with the
+  against, this file's binding sections and the commands to run, and runs them
+  against the head and against `main`. Its findings are posted as a comment on
+  the pull request. That comment names the effort the review was briefed at,
+  medium by default, and the effort the reviewer reports, where that differs.
+  Each finding is closed as taken, with the fixing commit, or declined, with the
   reason, against the review's own checks re-run at the new head, in that
   comment or in a dispositions comment after it. A second review happens only
   when the owner asks for one.
@@ -802,15 +802,16 @@ heading of its own, after the block.
   board.
 - **A claim a session posted on an issue, wrong when it was posted, is
   corrected by a follow-up comment** that cites the comment it corrects, not by
-  editing it. A draft pull request's body is edited freely, with no note of
-  what changed; once it has left draft, its body may be corrected in place,
+  editing it. A draft pull request's body is edited freely, with no note;
+  once it has left draft, its body may be corrected in place,
   with a visible dated note saying what changed.
 - **A ruling given in a session becomes a record once it is a comment on the
   issue it decides,** carrying the owner's words and posted before the pull
   request that cites it.
 - **Read the thread before posting to it.** Re-fetch an issue's comments
-  immediately before posting a proposal, a ruling or a question there, and
-  quote a comment you cite, by its id, rather than a summary of it.
+  immediately before posting a proposal, a ruling or a question there, and read
+  every one since your last read. Quote a comment you cite by its id, not a
+  summary of it.
 - **A return to another repository's issue carries the merge commit and its
   `mergedAt`.**
 - **A branch with a pull request is brought up to `main` by merging `main`
