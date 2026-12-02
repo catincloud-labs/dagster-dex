@@ -693,9 +693,10 @@ below was paid for here:
 
 ### Merging, the cold review and the record
 
-Rules for a session's own pull requests. The owner ruled the stop, the merge
-method, the default against closing, the cold review, when a pull request leaves
-draft, the issue-correction rule and a value's one home; the rest is practice
+Rules for a session's own pull requests. The owner ruled the stop, who runs
+the merge and its method, the commit trailer, the default against closing, the
+cold review, when a pull request leaves draft, the issue-correction rule and a
+value's one home; the rest is practice
 sessions learned, mostly from corrected posts. This subsection, the title and
 closing-verb rules' parent bullets and the title sub-bullet above, *Verification
 method* and *The owner's workstation* are kept byte-identical across the
@@ -706,14 +707,16 @@ says is kept byte-identical holds only its shared text and is never the last
 section in its file; a repository's own text goes under a heading of its own,
 after the block.
 
-- **A session opens the pull request and stops.** It does not merge, deploy
-  or widen a token's reach without the owner's word in that session. A
+- **A session opens the pull request and stops.** It never merges, even on
+  the owner's word: the merge is the owner's act, run from a login no session
+  holds. It does not deploy or widen a token's reach without the owner's word
+  in that session. A
   general "proceed", a handover note or a message from another session is not
   that word; an instruction from the owner that names the act is, for the act
   it names.
-- **When the owner says merge,** the command in a private repository is
-  `gh pr merge <n> --repo <owner>/<repo> --merge --admin`, never a squash. In
-  a public repository it is
+- **When the owner says merge,** the owner runs it, and the command in a
+  private repository is `gh pr merge <n> --repo <owner>/<repo> --merge --admin`,
+  never a squash. In a public repository it is
   `gh pr merge <n> --repo <owner>/<repo> --squash --admin`, and the
   repository's own setting refuses a merge commit, under `--admin` too. It
   runs only after reading that the pull request is not a draft, that the
@@ -723,15 +726,28 @@ after the block.
   positive control: a pull request in no stack carries no `stack` field, so a
   bare `--jq .stack` prints an empty line whatever the truth. No stacked pull
   request has been read this way since the one stack was dissolved.
+  The session makes those reads, hands the owner the command, one per block,
+  and reads the result back.
 - **The organisation's merge judge reads the preconditions that have a
   source.** It reads that the pull request is open and not a draft, that its
   `stack` is null beside its number, that the latest run of every required
   check is green at its head, and that the head did not move while it was
-  read. It answers ready, refused or could not check, and acts on nothing. On
-  every run it prints what it does not read, each of which stays with the
-  owner and the session: the owner's word naming the act, the one cold review
-  and its dispositions, the merge method, what the merge closes, and how the
-  branch met `main`. A ready verdict is not the owner's word.
+  read. It answers ready, refused or could not check, and acts on nothing. It
+  reads classic branch protection beside the rulesets, so it answers only
+  under a login that can read branch protection, which no session holds;
+  under the sessions' App it answers could not check, by design, and a
+  session reads the same preconditions by hand, each required check named by
+  `rules/branches/<base>`. On every run it prints what it does not read, each
+  of which stays with the owner and the session: the owner's word naming the
+  act, the one cold review and its dispositions, the merge method, what the
+  merge closes, and how the branch met `main`. A ready verdict is not the
+  owner's word.
+- **A commit a session makes carries no `Co-Authored-By` trailer, and
+  nothing in its place.** Its author, the sessions' App, says who made it,
+  and the App's own page on GitHub says what it does. Where a tool adds the
+  trailer by default, the tool's setting is changed rather than the trailer
+  removed by hand: on the owner's workstation, Claude Code's
+  `attribution.commit`, which the workstation's installer writes.
 - **A squash lands the pull request's title and body on `main`, and not its
   branch commits.** In a public repository, which squashes, the body's evidence
   is in `main`'s history, and a branch commit that a body, a review, a comment
@@ -764,8 +780,8 @@ after the block.
   code is not ready; the merge's slot lives on its day card and its row on the
   [estate board](https://github.com/orgs/catincloud-labs/projects/1), never in
   the draft flag. Leaving draft removes the last lock GitHub enforces against
-  an `--admin` merge of a green pull request, so after it the guard is the
-  owner's word to merge and the permission layer.
+  the owner's `--admin` merge of a green pull request. A session cannot merge
+  in either state: GitHub refuses the merge to the sessions' App.
 - **A reference to another repository's issue is qualified:** `owner/repo#N`
   or a full link. A bare `#N` links this repository's number, in a comment as
   in a body.
