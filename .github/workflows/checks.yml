@@ -793,8 +793,10 @@ jobs:
   # strict-typing findings were annotated, and the two class C `main`s carry a
   # reasoned `C901` deviation. Once `main` calls this script the ratchet is
   # live: a marker may be removed by anyone and added by nobody. Not in the
-  # `tests` fan-in: making it blocking is the owner's decision to take with the
-  # blocking cost in view, the same as the two guards above.
+  # `tests` fan-in: `power of ten` is a required check in its own right, one of
+  # the context strings the rulesets demand by name (the header above), unlike
+  # `pr title`, `pull request target` and `third-party pins` above it, which no
+  # ruleset requires.
   power-of-ten:
     name: power of ten
     runs-on: ubuntu-latest
