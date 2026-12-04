@@ -727,7 +727,12 @@ after the block.
   pull request's number with `"stack":null`. The number is the read's
   positive control: a pull request in no stack carries no `stack` field, so a
   bare `--jq .stack` prints an empty line whatever the truth. No stacked pull
-  request has been read this way since the one stack was dissolved.
+  request has been read this way since the one stack was dissolved. A check
+  is judged by its latest run: a commit's check rollup (`statusCheckRollup`)
+  keeps every superseded run, while the required-check evaluation takes only
+  the latest run per check name, so a job that went red and then passed, on a
+  re-run or after a label change that does not move the commit, still reads
+  red in the rollup.
   The session makes those reads, hands the owner the command, one per block,
   and reads the result back.
 - **The organisation's merge judge reads the preconditions that have a
@@ -762,17 +767,23 @@ after the block.
   done-when names exists. When there is a reason, such as the merge itself
   being the done-when, the closing verb and the `Autoclose: #N` trailer go
   together.
-- **One cold review per pull request, before it leaves draft or merges.** The
-  reviewer shares none of the author's context and is not an automated review
-  command: it gets the pull request number, the issue or ruling it builds
-  against, this file's binding sections and the commands to run, and runs them
-  against the head and against `main`. Its findings are posted as a comment on
-  the pull request. That comment names the effort the review was briefed at,
-  medium by default, and the effort the reviewer reports, where that differs.
-  Each finding is closed as taken, with the fixing commit, or declined, with the
-  reason, against the review's own checks re-run at the new head, in that
-  comment or in a dispositions comment after it. A second review happens only
-  when the owner asks for one.
+- **One cold review per pull request, before it leaves draft or merges.**
+  Where the pull requests of a round or a sweep, a pin sweep included, carry
+  one change across repositories, one review over all of them is each one's
+  review. A review starts once the latest run of every required check is green
+  at each head it covers, or its brief says which check is red and why the
+  review starts anyway. The reviewer shares none of the author's context and
+  is not an automated review command: it gets the pull request number, the
+  issue or ruling it builds against, this file's binding sections and the
+  commands to run, and runs them against the head and against `main`. Its
+  findings are posted as a comment on the pull request, or for a round or a
+  sweep on the issue that carries it, which each pull request links. That
+  comment names the effort the review was briefed at, medium by default, and
+  the effort the reviewer reports, where that differs. Each finding is closed
+  as taken, with the fixing commit, or declined, with the reason, against the
+  review's own checks re-run at the new head, in that comment or in a
+  dispositions comment after it. A second review happens only when the owner
+  asks for one.
 - **A pull request leaves draft when its code is ready, not when its slot
   comes.** It opens as a draft, so its cold review comes before it leaves.
   Ready means its one cold review is dispositioned, the latest run of every
