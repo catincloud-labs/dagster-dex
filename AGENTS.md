@@ -641,7 +641,7 @@ below was paid for here:
   since the rest of that directory is this repository's own code; a copy that
   misses a class B ceiling is fixed at its source. The rest of `tests/`,
   `scripts/` and `examples/` is class C at ceiling 15. The checker is vendored
-  the way the two guards above are, since a public repository cannot resolve a
+  the way the guards above are, since a public repository cannot resolve a
   private action: `scripts/check_power_of_ten.py`,
   `scripts/test_check_power_of_ten.py` and
   `scripts/power_of_ten_requirements.txt` are vendored copies, byte-compared
