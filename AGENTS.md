@@ -634,8 +634,8 @@ below was paid for here:
 - **The estate's coding standard is read here at class A:** `src` is class A
   because a failure there reaches a stranger, the consumer of a published
   wheel. Cyclomatic ceiling 10, at most 40 statements a function, strict
-  typing, no recursion, no `while True`, no `global` or `nonlocal`, no mutable default argument, no blind
-  `except`, and no call or load by a name computed at run time. The vendored
+  typing, no recursion, no `while True`, no `global` or `nonlocal`, no
+  mutable default argument, no blind `except`, and no call or load by a name computed at run time. The vendored
   copies under `scripts/` are class B - ceiling 15, 60 statements, the type
   checker's default - named one by one in the job, since the rest of that
   directory is this repository's own code; a copy that misses a class B
