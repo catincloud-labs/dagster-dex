@@ -230,7 +230,7 @@ held five commands across two jobs - both halves were false (#83). Until
 ```bash
 # the py.typed claim, actually checked -- at the FLOOR, not the newest interpreter.
 # The type checker's version is read from the manifest Dependabot moves, never
-# typed here (ADR-0042 in constellation, rule 10: a pin with no mover is frozen)
+# typed here (the coding standard's rule: a pin with no mover is frozen)
 uv run --no-project --with-editable . \
   --with-requirements scripts/power_of_ten_requirements.txt --with types-PyYAML \
   python -m mypy
@@ -631,22 +631,24 @@ below was paid for here:
 - `scripts/check_closing_keywords.py` is a **vendored copy**, present so the
   hook works offline. CI diffs it against its source and fails on drift. **Never
   edit it here.**
-- **The estate's coding standard is read here at class A** - ADR-0042 in
-  `catincloud-labs/constellation`: `src` is class A because a failure there
-  reaches a stranger, the consumer of a published wheel. Cyclomatic ceiling 10,
-  at most 40 statements a function, strict typing, no recursion, no `while
-  True`, no `global` or `nonlocal`, no mutable default argument, no blind
-  `except`, and no call or load by a name computed at run time. The vendored
-  copies under `scripts/` are class B - ceiling 15, 60 statements, the type
-  checker's default - named one by one in the job, since the rest of that
-  directory is this repository's own code; a copy that misses a class B
-  ceiling is fixed at its source. The rest of `tests/`, `scripts/` and
-  `examples/` is class C at ceiling 15. The checker is vendored the way the two
-  guards above are (public repository, private action):
-  `scripts/check_power_of_ten.py`, `scripts/test_check_power_of_ten.py` and
-  `scripts/power_of_ten_requirements.txt` are byte-compared against
-  `workbench` from the private side, and the `power of ten` job in `checks.yml`
-  runs them, advisory rather than ruleset-required. **Never edit them here.**
+- **The estate's coding standard is read here at class A:** `src` is class A
+  because a failure there reaches a stranger, the consumer of a published
+  wheel. Cyclomatic ceiling 10, at most 40 statements a function, strict
+  typing, no recursion, no `while True`, no `global` or `nonlocal`, no mutable
+  default argument, no blind `except`, and no call or load by a name computed
+  at run time. The vendored copies under `scripts/` are class B - ceiling 15,
+  60 statements, the type checker's default - named one by one in the job,
+  since the rest of that directory is this repository's own code; a copy that
+  misses a class B ceiling is fixed at its source. The rest of `tests/`,
+  `scripts/` and `examples/` is class C at ceiling 15. The checker is vendored
+  the way the guards above are, since a public repository cannot resolve a
+  private action: `scripts/check_power_of_ten.py`,
+  `scripts/test_check_power_of_ten.py` and
+  `scripts/power_of_ten_requirements.txt` are vendored copies, byte-compared
+  against their source from the private side. The `power of ten` job in
+  `checks.yml` runs them, and it is a required check on `main` (read with
+  `gh api repos/catincloud-labs/dagster-dex/rules/branches/main`). **Never
+  edit them here.**
   The manifest is the one place `ruff` and `mypy` are pinned, for the suite's
   type-check step too, and `.github/dependabot.yml`'s `pip` entry moves it.
   - The check is the **one reader of suppressions**: a deviation is a `noqa`
