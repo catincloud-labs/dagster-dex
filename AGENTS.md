@@ -777,13 +777,13 @@ after the block.
   issue or ruling it builds against, this file's binding sections and the
   commands to run, and runs them against the head and against `main`. Its
   findings are posted as a comment on the pull request, or for a round or a
-  sweep on the issue that carries it, which each pull request links. That
-  comment names the effort the review was briefed at, medium by default, and
-  the effort the reviewer reports, where that differs. Each finding is closed
-  as taken, with the fixing commit, or declined, with the reason, against the
-  review's own checks re-run at the new head, in that comment or in a
-  dispositions comment after it. A second review happens only when the owner
-  asks for one.
+  sweep on the issue that carries it, which each pull request links where its
+  visibility allows. That comment names the effort the review was briefed at,
+  medium by default, and the effort the reviewer reports, where that differs.
+  Each finding is closed as taken, with the fixing commit, or declined, with
+  the reason, against the review's own checks re-run at the new head, in that
+  comment or in a dispositions comment after it. A second review happens only
+  when the owner asks for one.
 - **A pull request leaves draft when its code is ready, not when its slot
   comes.** It opens as a draft, so its cold review comes before it leaves.
   Ready means its one cold review is dispositioned, the latest run of every
