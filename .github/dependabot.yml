@@ -38,9 +38,9 @@ updates:
     commit-message:
       prefix: "chore(deps)"
 
-  # The coding standard's rule that a pin with no mover is frozen: the tools
-  # that read the coding standard are pinned by version, once, in
-  # `scripts/power_of_ten_requirements.txt`, and the pin has a mover. This entry is that mover. The file is a vendored
+  # A pin with no mover is frozen: the tools that read the coding standard
+  # are pinned by version, once, in `scripts/power_of_ten_requirements.txt`,
+  # and the pin has a mover. This entry is that mover. The file is a vendored
   # copy of workbench's `.github/actions/power-of-ten/requirements.txt` -- this
   # repository is public and cannot resolve a private action, so it carries
   # the checker, its self-test and the manifest under `scripts/`, byte-compared
