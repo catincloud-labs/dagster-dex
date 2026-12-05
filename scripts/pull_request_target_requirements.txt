@@ -3,4 +3,4 @@
 # rather than relying on whatever the runner image ships, and a pip
 # Dependabot entry for this file's directory is what moves the pin. A
 # repository that vendors the guard vendors this file beside it.
-pyyaml==6.0.3
+pyyaml==6.0.4
