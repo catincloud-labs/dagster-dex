@@ -13,6 +13,57 @@ changes explicitly, because that is the reason a consumer opens this file.
 Before 1.0.0 a minor could carry one; from 1.0.0 one waits for 2.0. Pin the
 major if you depend on the contract.
 
+## Unreleased
+
+### Added
+
+- **The conformance builders write dbt's current test spelling on request**
+  (`src/dagster_dex/conformance.py`, #253). `a_single_key_declaration` gains
+  `data_tests`, and `a_composite_key_declaration` and `a_join_declaration`
+  gain `data_tests` and `arguments`, all keyword only. `data_tests=True`
+  lists the tests under `data_tests:`, dbt's current key, and
+  `arguments=True` writes a test's inputs under `arguments:`, the form dbt
+  asks for. Each default writes what the builder wrote before, byte for
+  byte, so a suite built on the builders does not change meaning (#250,
+  rulings 4.1 and 4.5).
+- **`ProjectSourceContract` gains two cases for dbt's current spelling**
+  (#253): `test_a_key_listed_under_data_tests_is_read` and
+  `test_a_composite_key_with_its_columns_under_arguments_is_read`. Each
+  writes one half of the current spelling and the older form of the other,
+  in the shape each defect was found in here: a column's `unique` under
+  `data_tests:` (#115) and a composite key's columns under `arguments:`
+  (#119). A subclass of `ProjectSourceContract` or
+  `FingerprintedProjectContract` whose format reads only `tests:`, or only a
+  test's inputs beside its name, goes red on the case built for it. That is
+  the contract refusing a defect it was always meant to refuse, and not a
+  breaking change, under the ruling on #200 (comment 6932697269) as #250's
+  ruling 4.2 applies it.
+- **Two more planted formats in `dagster_dex.planted`**
+  (`src/dagster_dex/planted.py`, #253), each `DagsterProject` reading only
+  dbt's older spelling, so tier 2: `DataTestsBlindProject` reads an entry's
+  tests under `tests:` alone and fails exactly
+  `test_a_key_listed_under_data_tests_is_read`, and `ArgumentsBlindProject`
+  reads a test's inputs beside its name alone and fails exactly
+  `test_a_composite_key_with_its_columns_under_arguments_is_read`.
+  `tests/test_conformance.py` and the wheel step in `publish.yml`'s `build`
+  hold each to its one test. The two class names are new public surface, so
+  the release that carries them is a minor, and **a consumer that uses them
+  pins that minor**, since an older one has neither.
+
+### Changed
+
+- **The examples write dbt's current test spelling** (#253, under #250's
+  ruling 4.3). `run_declared_key_checks.py` and `write_project_artifact.py`
+  list tests under `data_tests:` and a test's inputs under `arguments:`.
+  `walk_the_whole_loop.py` writes the inputs under `arguments:` and keeps
+  `tests:`, as the owner ruled on #253 (comment 7536887265): with
+  `data_tests:` its leg 6 fails at exmergo-dex-core 1.8.0, the engine CI runs
+  it against, whose `maintain reconcile` misses a test listed there. The
+  wheel carries none of the examples, so a consumer sees no difference.
+- **The documents name the planted formats without counting them** (#249,
+  rulings 7.5 and 7.16): `README.md`, the `dagster_dex.planted` docstring,
+  `docs/design/implementing-a-format.md` and `docs/design/verification.md`.
+
 ## 1.3.0 - 2026-11-17
 
 One addition, to the conformance surface. `EditableProjectContract` gains
