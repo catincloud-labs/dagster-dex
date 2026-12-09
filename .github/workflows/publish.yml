@@ -313,7 +313,7 @@ jobs:
           DEX_UPSTREAM_CONTRACT_REQUIRED: "1"
         run: |
           uv run --no-project --with-editable '.[test]' \
-            --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
+            --with pytest==8.4.1 --with exmergo-dex-core==1.10.0 --with sqlglot==30.13.0 \
             python -m pytest tests
 
       - name: Build sdist + wheel
@@ -360,7 +360,7 @@ jobs:
         run: |
           WHEEL=$(ls dist/*.whl)
           uv run --no-project --with "./${WHEEL}" \
-            --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
+            --with exmergo-dex-core==1.10.0 --with sqlglot==30.13.0 \
             python scripts/drive_dex_against_the_wheel.py
 
       # The step above proves dex can READ a project through the wheel. It says
@@ -383,7 +383,7 @@ jobs:
         run: |
           WHEEL=$(ls dist/*.whl)
           uv run --no-project --with "./${WHEEL}" \
-            --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
+            --with exmergo-dex-core==1.10.0 --with sqlglot==30.13.0 \
             python scripts/drive_the_write_path_against_the_wheel.py
 
       # The shipped contract, run the way an implementer outside this tree runs

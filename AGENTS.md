@@ -207,12 +207,12 @@ uv run --no-project --with-editable '.[test]' --with pytest==8.4.1 \
 
 # 2. the boundary, against the real engine
 uv run --no-project --with-editable '.[test]' --with pytest==8.4.1 \
-  --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
+  --with exmergo-dex-core==1.10.0 --with sqlglot==30.13.0 \
   python -m pytest tests --ignore=tests/test_upstream_contract.py
 
 # 3. dex-core's own project contract
 DEX_UPSTREAM_CONTRACT_REQUIRED=1 uv run --no-project --with-editable . \
-  --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
+  --with pytest==8.4.1 --with exmergo-dex-core==1.10.0 --with sqlglot==30.13.0 \
   python -m pytest tests/test_upstream_contract.py -p no:cacheprovider
 ```
 
@@ -261,7 +261,7 @@ uv run --no-project --with-editable . --with 'dagster>=1.13' \
 # engine and a warehouse at once -- and the README's quote of its output, held
 # to what this run printed
 uv run --no-project --with-editable . --with 'dagster>=1.13' \
-  --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 --with duckdb \
+  --with exmergo-dex-core==1.10.0 --with sqlglot==30.13.0 --with duckdb \
   python examples/walk_the_whole_loop.py | tee whole-loop.txt
 python scripts/check_readme_excerpt.py whole-loop.txt
 
@@ -322,11 +322,11 @@ Run either by hand:
 
 ```bash
 uv run --no-project --with-editable . \
-  --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
+  --with exmergo-dex-core==1.10.0 --with sqlglot==30.13.0 \
   python scripts/drive_dex_against_the_wheel.py
 
 uv run --no-project --with-editable . \
-  --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
+  --with exmergo-dex-core==1.10.0 --with sqlglot==30.13.0 \
   python scripts/drive_the_write_path_against_the_wheel.py
 ```
 
@@ -440,7 +440,7 @@ so both are now jobs. What each job proves, and how it fails:
   uv run --no-project --with-editable '.[test]' \
     python scripts/dbt_spelling.py --out dbt-revisions.json
   DBT_SPELLING_NEWEST=dbt-revisions.json uv run --no-project --with-editable '.[test]' \
-    --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
+    --with pytest==8.4.1 --with exmergo-dex-core==1.10.0 --with sqlglot==30.13.0 \
     python -m pytest tests/test_dbt_spelling.py tests/test_dbt_spelling_writes.py \
     tests/test_dex_bridge.py -p no:cacheprovider
   ```
@@ -463,15 +463,18 @@ the same change.
 
 ## The dependency pin, and why there are two of them
 
-- **Published** (`pyproject.toml`, the `[dex]` extra): `exmergo-dex-core~=1.8`,
-  i.e. `>=1.8, ==1.*`. Minors and patches move, the major boundary does not.
+- **Published** (`pyproject.toml`, the `[dex]` extra): `exmergo-dex-core~=1.10`,
+  i.e. `>=1.10, ==1.*`. Minors and patches move, the major boundary does not.
   **Was `~=1.6.4` until 0.5.0** (1.7.0 shipped the fix for our exmergo/dex#328
-  and `==1.6.*` refused it) **and `~=1.7` until 0.6.0** (1.8.0 shipped the fix
+  and `==1.6.*` refused it), **`~=1.7` until 0.6.0** (1.8.0 shipped the fix
   for our exmergo/dex#337, and the whole-loop legs that demonstrate it need
-  the floor to admit nothing older). Each floor raise is why its release is a
-  minor, not a patch -- a consumer on the older engine stays on the older
-  package.
-- **Tested** (CI and the commands above): `exmergo-dex-core==1.8.0`, exactly.
+  the floor to admit nothing older) **and `~=1.8` through 1.4.0**
+  (#271: the conformance builders' `data_tests=True`, from 1.4.0,
+  works end to end only from 1.10.0, where `maintain reconcile` follows a
+  test listed under `data_tests:`, and the whole-loop walk writes that
+  spelling). Each floor raise is why its release is a minor, not a patch --
+  a consumer on the older engine stays on the older package.
+- **Tested** (CI and the commands above): `exmergo-dex-core==1.10.0`, exactly.
   - This line used to read ``==1.6.4``, naming the version without the
     package. That put it **outside** `tests/test_pin_coherence.py`, which
     matches on the package name: the one sentence here stating the tested
