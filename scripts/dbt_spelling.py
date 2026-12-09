@@ -299,7 +299,7 @@ def newest(pins: Iterable[Mapping[str, Any]], at: Mapping[str, str]) -> dict[str
     for pin in pins:
         repository = str(pin["repository"])
         if repository not in by_repository:
-            by_repository[repository] = _resolve(pin, at.get(repository) or None)
+            by_repository[repository] = _resolve(pin, at.get(repository))
         found[str(pin["name"])] = {
             **by_repository[repository], "pinned": str(pin["revision"]),
             "repository": repository, "source": str(pin["source"]),

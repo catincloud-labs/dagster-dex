@@ -607,6 +607,7 @@ def _refused_host(url: Any) -> bytes:
     ("name", "answer"),
     [
         pytest.param("latest", _refused_host, id="a host refusing"),
+        pytest.param("dbt-adapters", lambda url: b"<html>", id="an answer that is not the release's JSON"),
         pytest.param("dbt-adapters", lambda url: _release("other-1.0.whl"), id="a release without the file"),
     ],
 )
@@ -631,19 +632,24 @@ def test_published_reads_each_pin_where_the_newest_file_says_unchecked(monkeypat
         dbt_spelling.published([_pin("dbt-utils")])
 
 
-def _resolver(monkeypatch: pytest.MonkeyPatch, git: dict[str, str]) -> list[list[str]]:
-    """`git ls-remote` answering from `git` (ref -> sha), `gh` naming release 1.5.0, PyPI one wheel."""
+def _resolver(monkeypatch: pytest.MonkeyPatch, git: dict[str, str], release: str = "1.5.0") -> list[list[str]]:
+    """`git ls-remote` answering from `git` (ref -> sha), `gh` naming
+    `release`, PyPI one wheel; each call, and each URL read, is recorded."""
 
     calls: list[list[str]] = []
 
     def run(*argv: str) -> str:
         calls.append(list(argv))
         if argv[0] == "gh":
-            return "1.5.0\n"
+            return f"{release}\n"
         return "".join(f"{git[ref]}\t{ref}\n" for ref in argv[3:] if ref in git)
 
+    def fetch_url(url: str) -> bytes:
+        calls.append(["url", url])
+        return _release("dbt_adapters-9.9.9-py3-none-any.whl", "dbt_adapters-9.9.9.tar.gz")
+
     monkeypatch.setattr(dbt_spelling, "_run", run)
-    monkeypatch.setattr(dbt_spelling, "fetch_url", lambda url: _release("dbt_adapters-9.9.9-py3-none-any.whl", "dbt_adapters-9.9.9.tar.gz"))
+    monkeypatch.setattr(dbt_spelling, "fetch_url", fetch_url)
     return calls
 
 
@@ -660,18 +666,33 @@ def test_the_newest_of_each_pin_is_resolved_as_its_newest_field_says(monkeypatch
     assert found["dbt-adapters"]["path"] == "dbt_adapters-9.9.9-py3-none-any.whl"
     assert found["latest"]["pinned"] == _pin("latest")["revision"]
     assert sum(call[:2] == ["git", "ls-remote"] and "HEAD" in call for call in calls) == 1
-    assert dbt_spelling.newest([_pin("dbt-utils")], {"dbt-labs/dbt-utils": "1.3.0"})["dbt-utils"]["revision"] == "1.3.0"
+    assert ["url", "https://pypi.org/pypi/dbt-adapters/json"] in calls
+
+
+def test_a_ref_given_is_read_in_place_of_the_newest(monkeypatch):
+    """A full sha as written; a tag peeled to its commit; a release tag
+    checked to exist; a PyPI release by its version."""
+
+    other = "d" * 40
+    calls = _resolver(monkeypatch, {"refs/tags/v2": "e" * 40, "refs/tags/v2^{}": other, "refs/tags/1.3.0": "c" * 40})
+    at = {"dbt-labs/dbt-jsonschema": SHA, "dbt-labs/dbt-utils": "1.3.0", "dbt-adapters": "1.2.3"}
+    found = dbt_spelling.newest([_pin("latest"), _pin("dbt-utils"), _pin("dbt-adapters")], at)
+    assert [found[name]["revision"] for name in ("latest", "dbt-utils", "dbt-adapters")] == [SHA, "1.3.0", "9.9.9"]
+    assert ["url", "https://pypi.org/pypi/dbt-adapters/1.2.3/json"] in calls
+    assert not any(call[:1] == ["gh"] for call in calls)
+    assert dbt_spelling.newest([_pin("latest")], {"dbt-labs/dbt-jsonschema": "v2"})["latest"]["revision"] == other
 
 
 @pytest.mark.parametrize(
-    ("pin", "at", "expected"),
+    ("pin", "at", "release", "expected"),
     [
-        pytest.param("dbt-utils", "0.0.0", "has no branch or tag named '0.0.0'", id="a ref that names nothing"),
-        pytest.param("latest", "", "has no branch or tag named 'HEAD'", id="a head that answers nothing"),
+        pytest.param("dbt-utils", "0.0.0", "1.5.0", "has no branch or tag named '0.0.0'", id="a ref that names nothing"),
+        pytest.param("latest", "", "1.5.0", "has no branch or tag named 'HEAD'", id="a head that answers nothing"),
+        pytest.param("dbt-utils", "", "", "answered no latest release", id="no latest release"),
     ],
 )
-def test_the_resolver_refuses_what_it_cannot_find(monkeypatch, pin, at, expected):
-    _resolver(monkeypatch, {})
+def test_the_resolver_refuses_what_it_cannot_find(monkeypatch, pin, at, release, expected):
+    _resolver(monkeypatch, {}, release)
     with pytest.raises(LookupError, match=expected):
         dbt_spelling.newest([_pin(pin)], {str(_pin(pin)["repository"]): at})
 
