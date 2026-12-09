@@ -17,8 +17,11 @@ convention and is not itself a document):
   - every backticked `dagster_dex.<module>.<name>` resolves, by import and
     attribute lookup, rather than by a text search a stale name could pass;
   - every relative inline link reaches a file, spelled with its case, and its
-    anchor a heading there, in the documents and in the README beside them.
-    A link form this file does not read is refused rather than skipped.
+    anchor a heading there, in the documents, in the README beside them and in
+    the repository's own `README.md`; and so does every absolute link into
+    this repository's `blob/main/` or `tree/main/`, read as a path in the
+    tree (#249, ruling 3.5). A link form this file does not read is refused
+    rather than skipped.
 
 **What it cannot check is whether the prose is true.** A document whose named
 paths and symbols all exist can still describe them wrongly; the Reviewed line
@@ -58,6 +61,10 @@ _UNREAD = (
     ("a reference-style link definition", re.compile(r"^ {0,3}\[[^\]]+\]:\s", re.M)),
     ("an HTML link", re.compile(r"<a\s[^>]*href", re.I)),
 )
+#: Where an absolute link into this repository's tree starts. The README is the
+#: package's page on PyPI, so its links into the tree are written this way.
+_TREE_URL = "https://github.com/catincloud-labs/dagster-dex/"
+_INTO_TREE = re.compile(re.escape(_TREE_URL) + r"(?:blob|tree)/main/([^?#]+)$")
 _FENCE = re.compile(r"^(```|~~~).*?^\1[ \t]*$", re.M | re.S)
 _HEADING = re.compile(r"^#{1,6} (.+?)\s*$", re.M)
 
@@ -71,9 +78,10 @@ def _ids() -> list[str]:
 
 
 def _markdown() -> list[Path]:
-    """The documents and the README beside them, whose links are read too."""
+    """The documents, the README beside them and the repository's README,
+    whose links are read too."""
 
-    return sorted(DESIGN.glob("*.md"))
+    return [*sorted(DESIGN.glob("*.md")), REPO / "README.md"]
 
 
 def _exists_exactly(path: Path) -> bool:
@@ -216,23 +224,59 @@ def test_every_named_symbol_resolves(path):
     assert not missing, f"{path.name}: names that do not resolve: {missing}"
 
 
-@pytest.mark.parametrize("path", _markdown(), ids=[p.name for p in _markdown()])
-def test_every_relative_link_reaches_its_target(path):
-    text = _FENCE.sub("", path.read_text(encoding="utf-8"))
+def _broken_links(path: Path, text: str) -> list[str]:
+    """Every link in ``text``, read as written in ``path``, that lands nowhere.
+
+    A relative link is read from ``path``'s directory. An absolute link into
+    this repository's ``blob/main/`` or ``tree/main/`` is read from the root
+    of the tree (#249, ruling 3.5): the README is the package's page on PyPI,
+    so its links into the tree are absolute. Any other link with a scheme
+    points at another site, or at a page of this repository that is not a
+    file, and is not read.
+    """
+
+    text = _FENCE.sub("", text)
     links = _LINK.findall(text)
     broken = [label for label, pattern in _UNREAD if pattern.search(text)]
     if text.count("](") != len(links):
         broken.append("an inline link in a form this file cannot read")
     for link in links:
-        if re.match(r"[a-z]+:", link):
-            continue
         target, _, anchor = link.partition("#")
-        resolved = path.parent / target if target else path
+        into_tree = _INTO_TREE.match(target)
+        if into_tree:
+            resolved = REPO / into_tree.group(1)
+        elif re.match(r"[a-z]+:", link):
+            continue
+        else:
+            resolved = path.parent / target if target else path
         if not _exists_exactly(resolved):
             broken.append(f"{link} (no such file)")
         elif anchor and resolved.suffix == ".md" and anchor not in _anchors(resolved):
             broken.append(f"{link} (no such heading)")
+    return broken
+
+
+@pytest.mark.parametrize("path", _markdown(), ids=[str(p.relative_to(REPO)) for p in _markdown()])
+def test_every_link_into_the_tree_reaches_its_target(path):
+    broken = _broken_links(path, path.read_text(encoding="utf-8"))
     assert not broken, f"{path.name}: links that land nowhere: {broken}"
+
+
+@pytest.mark.parametrize(
+    "link, cause",
+    [
+        (f"{_TREE_URL}blob/main/NO_SUCH.md", "no such file"),
+        (f"{_TREE_URL}tree/main/no_such_directory", "no such file"),
+        (f"{_TREE_URL}blob/main/AGENTS.md#no-such-heading", "no such heading"),
+    ],
+    ids=["blob file", "tree directory", "heading"],
+)
+def test_an_absolute_link_into_the_tree_that_lands_nowhere_is_refused(link: str, cause: str):
+    """The absolute branch's firing arms, planted in a copy of the README."""
+
+    readme = REPO / "README.md"
+    planted = readme.read_text(encoding="utf-8") + f"\n[planted]({link})\n"
+    assert _broken_links(readme, planted) == [f"{link} ({cause})"]
 
 
 def test_the_symbol_check_reads_a_known_name_both_ways():

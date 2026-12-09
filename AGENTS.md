@@ -1164,9 +1164,9 @@ and [rulings 3.5 and 3.6](https://github.com/catincloud-labs/dagster-dex/issues/
 - **By a link to its home, or by a table a test holds equal to its home. No
   table is generated.**
 - A link from `README.md` into `registries/` names `main`, not a release
-  (3.6). Ruling 3.5 widens the link check in `tests/test_design_docs.py` to
-  `README.md`, a build #249 owes (#261); until it lands, that check reads the
-  design documents' links only.
+  (3.6). The link check in `tests/test_design_docs.py` reads `README.md` too,
+  and reads its absolute links into `blob/main/` and `tree/main/` as paths in
+  the tree (3.5, #261).
 
 ### A registry file's shape
 
