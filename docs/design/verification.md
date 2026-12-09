@@ -35,7 +35,7 @@
   the package's own lists written 2026-12-09 on #288's branch, read against
   `main` at `5224544`; the jobs, axes and guard tables and the sections that
   name the required checks and the design documents' check written 2026-12-09
-  on #PRNUM's branch, read against `main` at `eee58e2`
+  on #293's branch, read against `main` at `eee58e2`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -806,7 +806,7 @@ out: it needs no tag and runs on every pull request.
 | `tests/test_documented_commands.py` | The fence relabelling, recorded in its docstrings; the floor and the per-fence check are positive controls on the corpus, which plant nothing | recorded |
 | `tests/test_pin_coherence.py` | The operator alignment; new sites caught on first run; both recorded in its comments | recorded |
 | `tests/test_ascii_only.py` | Planted bytes | standing |
-| `tests/test_design_docs.py` | The resolver, link reader and slug; a planted defect per table comparison, the *Kind* and *Tier* cells and the status vocabulary, recorded on #PRNUM (2026-12-09); none for the header and Describes-path checks | standing and recorded |
+| `tests/test_design_docs.py` | The resolver, link reader and slug; a planted defect per table comparison, the *Kind* and *Tier* cells and the status vocabulary, recorded on #293 (2026-12-09); none for the header and Describes-path checks | standing and recorded |
 | Notes on the layer | `notes=` removed, recorded on this page (re-run 2026-10-30) | recorded |
 | Type check (`mypy`) | None found | none |
 | Signer check, in `publish.yml`'s `build` | A key the account does not list, an endpoint the API answers 404 to, and a listed key hidden inside quoted fields, each on its own `build` run (2026-12-09), recorded on #286 | recorded |
