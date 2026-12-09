@@ -3230,8 +3230,119 @@ PARITY_CASES = [
 ]
 
 
+# Edge cases (#250, ruling 5.4): the rest of #131's cases, and a
+# model-level test_name:, run on this branch and not merged.
+PARITY_EDGE_CASES = [
+    _case("b3_one_str_one_int", """
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [a, 1]
+"""),
+    _case("b4_two_str_one_int", """
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [a, b, 1]
+"""),
+    _case("c1_bare_flat", """
+    columns:
+      - name: d
+        data_tests:
+          - relationships:
+              to: customers
+              field: id
+"""),
+    _case("c2_bare_args", """
+    columns:
+      - name: d
+        data_tests:
+          - relationships:
+              arguments:
+                to: customers
+                field: id
+"""),
+    _case("c4_source_args", """
+    columns:
+      - name: d
+        data_tests:
+          - relationships:
+              arguments:
+                to: source('s', 't')
+                field: id
+"""),
+    _case("d3_empty_tests_key", """
+    columns:
+      - name: c
+        tests: []
+        data_tests:
+          - unique
+"""),
+    _case("e1_two_combos", """
+    data_tests:
+      - unique_combination_of_columns:
+          combination_of_columns: [a, b]
+      - unique_combination_of_columns:
+          combination_of_columns: [c, d]
+"""),
+    _case("e2_first_has_none", """
+    data_tests:
+      - unique_combination_of_columns:
+          arguments: {}
+      - unique_combination_of_columns:
+          combination_of_columns: [c, d]
+"""),
+    _case("e3_one_combo_twice", """
+    data_tests:
+      - unique_combination_of_columns:
+          combination_of_columns: [a, b]
+      - unique_combination_of_columns:
+          combination_of_columns: [b, a]
+"""),
+    _case("f1_unique_twice_bare", """
+    columns:
+      - name: c
+        data_tests:
+          - unique
+          - unique
+"""),
+    _case("f2_unique_bare_and_named", """
+    columns:
+      - name: c
+        data_tests:
+          - unique
+          - name: c_is_unique
+            test_name: unique
+"""),
+    _case("f3_unique_under_both_keys", """
+    columns:
+      - name: c
+        tests:
+          - unique
+        data_tests:
+          - unique
+"""),
+    _case("g1_combo_and_unique", """
+    data_tests:
+      - unique_combination_of_columns:
+          combination_of_columns: [a, b]
+    columns:
+      - name: c
+        data_tests:
+          - unique
+"""),
+    _case("test_name_composite", """
+    data_tests:
+      - name: k
+        test_name: unique_combination_of_columns
+        arguments:
+          combination_of_columns: [a, b]
+"""),
+]
+
+
 class TestTheParserReadsWhatTheReaderReads:
-    @pytest.mark.parametrize(("text", "kept"), PARITY_CASES)
+    @pytest.mark.parametrize(("text", "kept"), PARITY_CASES + PARITY_EDGE_CASES)
     def test_a_declaration_reads_the_same_unless_a_ruling_keeps_it(self, tmp_path, text, kept):
         import importlib.metadata as md
 
