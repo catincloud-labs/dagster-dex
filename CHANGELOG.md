@@ -13,7 +13,49 @@ changes explicitly, because that is the reason a consumer opens this file.
 Before 1.0.0 a minor could carry one; from 1.0.0 one waits for 2.0. Pin the
 major if you depend on the contract.
 
-## Unreleased
+## 1.4.0 - 2026-12-09
+
+dbt's current test spelling, in the contract and in the parser. The
+conformance contract gains three cases for `data_tests:` and `arguments:`,
+its builders write that spelling on request, and `dagster_dex.planted` ships
+two more formats, each reading only the older spelling, so an implementer can
+watch each case refuse. The parser reads a column-level `unique` beside a
+composite key as a key of its own, and its notes name the dbt forms it skips.
+
+**What it costs to move.** A pin on the major, `dagster-dex~=1.0`, admits
+1.4.0, and nothing 1.3.0 offered is withdrawn. A consumer that uses the two
+new planted formats or the builders' new keywords pins `dagster-dex~=1.4`,
+since `~=1.3` also admits 1.3.0, which has neither. Under SECURITY.md's rule
+that only the latest minor receives fixes, 1.3 receives none from this
+release on. Three kinds of consumer see a difference, each told under its
+entry below:
+
+- **A subclass of `ProjectSourceContract` or `FingerprintedProjectContract`
+  whose format reads only `tests:`, or only a test's inputs beside its name,**
+  goes red on the case built for it (*Added*).
+- **A project with a file declaring both a composite key and a column-level
+  `unique`** gets one more key, and from exmergo-dex-core 1.12.5 its composite
+  reads not measured where it was judged (*Fixed*).
+- **A consumer matching the parsers' notes** finds new notes for dbt's newer
+  semantic-layer spelling, and no longer finds the old text for a
+  `relationships` test whose `ref()` names a package or a version (*Fixed*).
+
+**Why this is a minor and not 2.0.** Nothing here breaks the seam. Every name
+1.3.0 exported is still exported, two names are added to `dagster_dex.planted`
+(`DataTestsBlindProject` and `ArgumentsBlindProject`), and the builders' new
+parameters are keyword only, with defaults that write what they wrote before.
+`src/dagster_dex/protocol.py` and `src/dagster_dex/model.py` are not the blobs
+1.3.0 shipped, and no signature in either changed: each gained a check, run
+when the module loads, that every name in its `__all__` is defined (#218), and
+`protocol.py` reworded one sentence of `EditConflict`'s docstring (#227).
+`__init__.py`, `checks.py` and `dex.py` gained the same `__all__` check, and
+`checks.py` and `dex.py` checks on their own constants (#218); none of them
+fires on the shipped tree. The composite-key fix changes what
+`declarations()` returns for one shape of file, which the owner ruled a fix
+that ships in a minor (#250, ruling 5.5). The engine range and the tested pin
+are where 1.3.0 left them: `git grep -h -o 'core==[0-9][0-9.]*' v1.4.0 | sort -u`
+prints the one version it prints at `v1.3.0`. What moved under `src/` and in
+`pyproject.toml` is listed by `git diff --stat v1.3.0..v1.4.0 -- src/ pyproject.toml`.
 
 ### Added
 
