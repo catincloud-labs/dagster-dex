@@ -16,8 +16,8 @@ major if you depend on the contract.
 ## Unreleased
 
 `dagster_dex.dex` lists `GRAIN_COVERAGE_FROM` in its `__all__`, and the
-suite compares the package's own lists with what they list (#262, under
-#249's decision 5).
+suite compares the package's own lists with what they list (#262, under the
+registries epic's decision 5, #249).
 
 **What it costs to move.** A pin on the major, `dagster-dex~=1.0`, admits
 this release, and nothing 1.4.0 offered is withdrawn. **`from
