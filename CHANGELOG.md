@@ -24,8 +24,8 @@ tested pin move to exmergo-dex-core 1.10.0, the first release in which 1.4.0's
 **What it costs to move.** A pin on the major, `dagster-dex~=1.0`, admits
 this release. **The `[dex]` extra is `~=1.10`, from
 `~=1.8`:** a consumer held on exmergo-dex-core 1.8.x or 1.9.x stays on
-dagster-dex 1.4.x, which is as tested at its release, and one on 1.10.0 or
-later loses nothing. A consumer without the `[dex]` extra sees no difference
+dagster-dex 1.4.x, which was tested against those engines at its release,
+and one on 1.10.0 or later loses nothing. A consumer without the `[dex]` extra sees no difference
 from the floor. Nothing else 1.4.0 offered is withdrawn. **`from
 dagster_dex.dex import *` now also brings in `GRAIN_COVERAGE_FROM`,** the
 first exmergo-dex-core release whose `maintain verify` result carries
@@ -82,7 +82,7 @@ patch.
   (`examples/walk_the_whole_loop.py`, #271) in every declaration file it
   writes. It wrote `tests:`, dbt's older key, while the engine it was tested
   against missed the current one (#253). Nothing here ships in the wheel.
-- **Three tests stop holding engine behaviour below 1.10.0**
+- **The tests stop holding engine behaviour below 1.10.0**
   (`tests/test_dex_bridge.py`, `tests/test_upstream_contract.py`, #271),
   since no engine the range admits reaches it: the reprint a reconcile edit
   made below the splice, the skip where `maintain.declare` did not exist,

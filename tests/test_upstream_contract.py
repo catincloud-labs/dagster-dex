@@ -826,7 +826,8 @@ _DECLINED: dict[str, str] = {
 #: which does not ship the contract below, and the later minors, which do: an
 #: unconditional entry fails the floor leg's staleness arm below for a
 #: contract that legitimately is not there (mutation-checked at 1.8.0 when
-#: this was written: `if True:` in place of the hasattr fails exactly there).
+#: this was written, and again at 1.10.0 for #271: `if True:` in place of the
+#: hasattr fails exactly there).
 #: The price is that for this entry the staleness arm cannot fire - if
 #: upstream removes the contract, the entry vanishes with it instead of being
 #: flagged - so the arm's rot detection is suspended exactly here. Collapse it

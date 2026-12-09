@@ -1746,12 +1746,12 @@ models:
 # trailing comment: keep me
 """
 
-#: Reconcile has spliced a declaration instead of reprinting it since 1.10.0,
-#: in `maintain/declare.py`, new in that release (exmergo/dex#432, closing our
-#: exmergo/dex#429). That is the `[dex]` floor since #271, so the tests below
-#: assert the splice at every engine they run at. Until then a `SPLICE_FROM`
-#: gate gave each of them a second arm asserting the reprint below 1.10.0,
-#: which no engine the package installs beside can reach now.
+# Reconcile has spliced a declaration instead of reprinting it since 1.10.0,
+# in `maintain/declare.py`, new in that release (exmergo/dex#432, closing our
+# exmergo/dex#429). That is the `[dex]` floor since #271, so the tests below
+# assert the splice at every engine they run at. Until then a `SPLICE_FROM`
+# gate gave each of them a second arm asserting the reprint below 1.10.0,
+# which no engine the package installs beside can reach now.
 
 
 def _reconcile_and_apply(tmp_path, declaration, *findings):
@@ -2269,9 +2269,9 @@ ROUND_TRIPS = [
 ]
 
 
-#: `maintain.declare` arrived in 1.10.0, absent at 1.9.2, the last 1.9
-#: release. That is the `[dex]` floor since #271, so `_declaration_edits`
-#: imports it with no gate, where a `DECLARE_FROM` gate skipped below it.
+# `maintain.declare` arrived in 1.10.0, absent at 1.9.2, the last 1.9
+# release. That is the `[dex]` floor since #271, so `_declaration_edits`
+# imports it with no gate, where a `DECLARE_FROM` gate skipped below it.
 
 
 def _read_back(tmp_path):
