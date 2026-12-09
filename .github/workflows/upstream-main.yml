@@ -28,7 +28,7 @@ name: upstream main
 #     truthful answer is that the guard's scope is pins, and this is not one.
 #     Add a `--with exmergo-dex-core==` to this file and that guard goes red on
 #     a count of engine pins its row for this file holds at none, which is the
-#     right failure. (The row counts this file's `sqlglot==` and `pytest==`.)
+#     right failure. (The row holds this file's tool pins; `EXPECTED` says which.)
 #
 # `continue-on-error` is NOT the mechanism, and must not become one. A red must
 # be a red: the filer runs on `if: failure()`, which runs the step and leaves the

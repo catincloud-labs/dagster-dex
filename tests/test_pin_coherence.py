@@ -80,10 +80,12 @@ _PIN = re.compile(r"exmergo-dex-core(?:\[[^\]]*\])?\s*(==|~=)\s*([0-9][^\s\"',\]
 _TOOLS = ("sqlglot==", "pytest==", "dagster>=", "pyyaml>=")
 
 #: A package name and an operator, matched without regard to case, since a
-#: resolver reads `PyYAML>=` and `pyyaml>=` alike. Not preceded by a word
-#: character, a dot or a hyphen, so `dagster-dex` is never `dagster`.
+#: resolver reads `PyYAML>=` and `pyyaml>=` alike, and with or without an extra,
+#: as `_PIN` reads the engine's. Not preceded by a word character, a dot or a
+#: hyphen, so `dagster-dex` is never `dagster`.
 _TOOL_PIN = re.compile(
-    r"(?<![\w.-])(sqlglot|pytest|dagster|pyyaml)\s*(==|>=)\s*([0-9]+(?:\.[0-9A-Za-z]+)*)",
+    r"(?<![\w.-])(sqlglot|pytest|dagster|pyyaml)(?:\[[^\]]*\])?\s*(==|>=)\s*"
+    r"([0-9]+(?:\.[0-9A-Za-z]+)*)",
     re.IGNORECASE,
 )
 
@@ -439,9 +441,10 @@ def test_the_published_extra_is_a_range_and_the_tested_pin_is_exact():
 
 
 #: A Python 3.1x minor, not inside a longer version: a tool's `30.13.0` is not
-#: an interpreter, and a patch release's minor is not counted apart from it.
-#: No minor is written in this file, which would count itself.
-_MINOR = re.compile(r"(?<![0-9.])3\.1[0-9](?![0-9]|\.[0-9])")
+#: an interpreter. A patch release, which `--python` accepts, is counted under
+#: its minor. Only the minor's number is captured. No minor is written in this
+#: file, which would count itself.
+_MINOR = re.compile(r"(?<![0-9.])3\.(1[0-9])(?:\.[0-9]+)?(?![0-9]|\.[0-9])")
 
 #: Left out of the interpreter count, with the reason. The changelog's entries
 #: are records of their release: a floor raised later leaves an entry that
@@ -523,7 +526,7 @@ def test_the_interpreters_are_written_where_this_test_thinks_they_are():
     for name, text in _texts():
         if name in _NOT_STATEMENTS:
             continue
-        minors = Counter(int(m.split(".")[1]) for m in _MINOR.findall(text))
+        minors = Counter(int(minor) for minor in _MINOR.findall(text))
         if minors:
             found[name] = dict(minors)
 
