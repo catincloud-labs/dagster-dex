@@ -1,0 +1,947 @@
+# Copyright 2026 David Anaya
+# SPDX-License-Identifier: Apache-2.0
+#
+# dbt's spelling, as dagster-dex reads it: the dbt keys this package reads and
+# where it reads each (`kept`), the ones it leaves unread on purpose, each with
+# its reason (`ignored`), and the published files both are compared with
+# (`pins`). One file for one subject (#249, rulings 2.1 to 2.3). It ships in
+# neither the wheel nor the sdist (#249, ruling 2.9).
+#
+# Read by `tests/test_dbt_spelling.py`, through `scripts/load_registry.py`,
+# which refuses a key written twice. That test checks this file's shape, holds
+# each kept spelling to the parser with a contract case, and compares both
+# lists with the pinned files (`scripts/dbt_spelling.py` says how).
+#
+# `kind` says what a spelling is, and what `places` means for it:
+#
+#   key    a mapping key; each place is a path in a declaration file: `$` for
+#          the document's top level, `.<key>` for the value under a key, and
+#          `[]` for each item of a list. A test entry's single key is the
+#          test's name, so `...data_tests[].relationships` is the mapping
+#          that test's inputs sit beside.
+#   value  a scalar value; each place is the path of the key holding it.
+#   test   a test's name; each place is a test list it is read from.
+#   input  a test's input; each place is the name of the test it belongs to.
+#   form   a text form inside a value; each place is the path of the key
+#          holding it, or `<test>.<input>` for a test's input.
+#
+# A kept entry dbt's schemas do not allow at its place carries
+# `allowed_by_neither`, its reason; the comparison is red when a schema comes
+# to allow it. An ignored entry's `reason` is a field, not a comment (#249,
+# ruling 2.1).
+#
+# A pin moves only in the change that applies a ruling on a red from the
+# daily run against the newest, and a key that joins the kept list moves the
+# schema pin in the same change (#250, ruling 8.3).
+
+pins:
+  - name: latest
+    holds: schema
+    source: github
+    repository: dbt-labs/dbt-jsonschema
+    revision: 6a401244651d3b5e0fd2f7cfcfb120187118edb4
+    path: schemas/latest/dbt_yml_files-latest.json
+    sha256: 80b04ecc7dfb06eab4c5f18b9148293fc75575bffb0747553f0bc01865e040ba
+  - name: latest_fusion
+    holds: schema
+    source: github
+    repository: dbt-labs/dbt-jsonschema
+    revision: 6a401244651d3b5e0fd2f7cfcfb120187118edb4
+    path: schemas/latest_fusion/dbt_yml_files-latest-fusion.json
+    sha256: 9f9a6470fa5a6d7b78952fa164c229e634265f59626857648fcca1fd47cb6763
+  - name: dbt-utils
+    holds: definition
+    source: github
+    repository: dbt-labs/dbt-utils
+    revision: 1.4.2
+    path: macros/generic_tests/unique_combination_of_columns.sql
+    sha256: 22a8986c07699e8d203c9ab38559b855007666185f7c615f146dba4d3313b5fc
+  - name: dbt-adapters
+    holds: definition
+    source: pypi
+    repository: dbt-adapters
+    revision: 1.25.0
+    path: dbt_adapters-1.25.0-py3-none-any.whl
+    member: dbt/include/global_project/tests/generic/builtin.sql
+    sha256: 64f14833f3aa86805702548ba1a2f4449ae77d21e360d9fe76d838aa68b1bf2f
+
+kept:
+  - spelling: models
+    kind: key
+    places:
+      - $
+    read_by: parse_declarations
+    reads: the models a file declares
+  - spelling: name
+    kind: key
+    places:
+      - $.models[]
+    read_by: parse_declarations
+    reads: the model's name
+  - spelling: tests
+    kind: key
+    places:
+      - $.models[]
+      - $.models[].columns[]
+    read_by: _entry_tests
+    reads: a test list, dbt's older alias
+  - spelling: data_tests
+    kind: key
+    places:
+      - $.models[]
+      - $.models[].columns[]
+    read_by: _entry_tests
+    reads: a test list, dbt's current key
+  - spelling: test_name
+    kind: key
+    places:
+      - $.models[].tests[]
+      - $.models[].data_tests[]
+      - $.models[].columns[].tests[]
+      - $.models[].columns[].data_tests[]
+    read_by: _test_names
+    reads: a test named by `test_name:`
+  - spelling: arguments
+    kind: key
+    places:
+      - $.models[].tests[]
+      - $.models[].data_tests[]
+      - $.models[].columns[].tests[]
+      - $.models[].columns[].data_tests[]
+      - $.models[].tests[].unique_combination_of_columns
+      - $.models[].data_tests[].unique_combination_of_columns
+      - $.models[].columns[].tests[].relationships
+      - $.models[].columns[].data_tests[].relationships
+    read_by: _test_arguments
+    reads: a test's inputs under `arguments:`, merged over the keys beside its name
+  - spelling: unique_combination_of_columns
+    kind: test
+    places:
+      - $.models[].tests[]
+      - $.models[].data_tests[]
+    read_by: _composite_keys
+    reads: a composite key, bare or under any `<package>.` prefix
+  - spelling: combination_of_columns
+    kind: input
+    places:
+      - unique_combination_of_columns
+    read_by: _composite_keys
+    reads: the composite key's columns
+  - spelling: columns
+    kind: key
+    places:
+      - $.models[]
+    read_by: _single_column_keys
+    reads: the model's columns
+  - spelling: name
+    kind: key
+    places:
+      - $.models[].columns[]
+    read_by: _single_column_keys
+    reads: the column's name
+  - spelling: unique
+    kind: test
+    places:
+      - $.models[].columns[].tests[]
+      - $.models[].columns[].data_tests[]
+    read_by: _single_column_keys
+    reads: a column-level key
+  - spelling: relationships
+    kind: test
+    places:
+      - $.models[].columns[].tests[]
+      - $.models[].columns[].data_tests[]
+    read_by: _single_column_keys
+    reads: a join
+  - spelling: to
+    kind: input
+    places:
+      - relationships
+    read_by: _single_column_keys
+    reads: the join's target
+  - spelling: field
+    kind: input
+    places:
+      - relationships
+    read_by: _single_column_keys
+    reads: the target's column
+  - spelling: ref
+    kind: form
+    places:
+      - relationships.to
+    read_by: _relationship_target
+    reads: "`ref('<model>')`, one argument only, as the join's target"
+  - spelling: source
+    kind: form
+    places:
+      - relationships.to
+    read_by: _relationship_target
+    reads: "`source('<source>', '<table>')`, as the join's target `<source>.<table>`"
+  - spelling: sources
+    kind: key
+    places:
+      - $
+    read_by: parse_source_declarations
+    reads: the sources a file declares
+  - spelling: name
+    kind: key
+    places:
+      - $.sources[]
+    read_by: _absorb_source_tables
+    reads: the source's name
+  - spelling: schema
+    kind: key
+    places:
+      - $.sources[]
+    read_by: _absorb_source_tables
+    reads: the source's schema
+  - spelling: tables
+    kind: key
+    places:
+      - $.sources[]
+    read_by: _absorb_source_tables
+    reads: the source's tables
+  - spelling: name
+    kind: key
+    places:
+      - $.sources[].tables[]
+    read_by: _absorb_source_tables
+    reads: the table's name
+  - spelling: columns
+    kind: key
+    places:
+      - $.sources[].tables[]
+    read_by: _absorb_source_tables
+    reads: the table's columns
+  - spelling: name
+    kind: key
+    places:
+      - $.sources[].tables[].columns[]
+    read_by: _named
+    reads: the column's name
+  - spelling: semantic_models
+    kind: key
+    places:
+      - $
+    read_by: parse_semantics
+    reads: the semantic models a file declares
+  - spelling: name
+    kind: key
+    places:
+      - $.semantic_models[]
+      - $.metrics[]
+    read_by: parse_semantics
+    reads: the name
+  - spelling: model
+    kind: key
+    places:
+      - $.semantic_models[]
+    read_by: parse_semantics
+    reads: the model it is built on
+  - spelling: ref
+    kind: form
+    places:
+      - $.semantic_models[].model
+    read_by: _referenced_model
+    reads: "`ref('<model>')`, or a bare name"
+  - spelling: dimensions
+    kind: key
+    places:
+      - $.semantic_models[]
+    read_by: parse_semantics
+    reads: its dimensions
+  - spelling: measures
+    kind: key
+    places:
+      - $.semantic_models[]
+    read_by: parse_semantics
+    reads: its measures
+  - spelling: metrics
+    kind: key
+    places:
+      - $
+    read_by: parse_semantics
+    reads: the metrics a file declares
+  - spelling: type_params
+    kind: key
+    places:
+      - $.metrics[]
+    read_by: parse_semantics
+    reads: the metric's parameters
+  - spelling: measure
+    kind: key
+    places:
+      - $.metrics[].type_params
+    read_by: parse_semantics
+    reads: the measure a metric reads
+  - spelling: type
+    kind: key
+    places:
+      - $.metrics[]
+    read_by: parse_semantics
+    reads: the metric's type
+  - spelling: simple
+    kind: value
+    places:
+      - $.metrics[].type
+    read_by: parse_semantics
+    reads: the type assumed when none is written
+  - spelling: name
+    kind: key
+    places:
+      - $.semantic_models[].dimensions[]
+      - $.semantic_models[].measures[]
+    read_by: _semantic_fields
+    reads: the field's name
+  - spelling: expr
+    kind: key
+    places:
+      - $.semantic_models[].dimensions[]
+      - $.semantic_models[].measures[]
+    read_by: _semantic_fields
+    reads: the column behind the field, when a bare identifier
+  - spelling: type
+    kind: key
+    places:
+      - $.semantic_models[].dimensions[]
+    read_by: _semantic_fields
+    reads: the dimension's type
+  - spelling: categorical
+    kind: value
+    places:
+      - $.semantic_models[].dimensions[].type
+    read_by: _semantic_fields
+    reads: the one type compared
+  - spelling: type
+    kind: key
+    places:
+      - $.semantic_models[].measures[]
+    read_by: _semantic_fields
+    reads: the measure's type, which one function reads for dimensions and measures
+    allowed_by_neither: "neither schema allows a measure a `type`; kept, marked, until the owner rules on #255 (comment 7538074513)"
+  - spelling: categorical
+    kind: value
+    places:
+      - $.semantic_models[].measures[].type
+    read_by: _semantic_fields
+    reads: the one type compared, on a measure
+    allowed_by_neither: "neither schema allows a measure a `type`; kept, marked, until the owner rules on #255 (comment 7538074513)"
+
+ignored:
+  - spelling: accepted_values
+    kind: key
+    places:
+      - $.models[].columns[].data_tests[]
+      - $.models[].columns[].tests[]
+      - $.models[].data_tests[]
+      - $.models[].tests[]
+    reason: a test this package draws no key or join from
+  - spelling: access
+    kind: key
+    places:
+      - $.models[]
+    reason: governs who may ref the model, not its grain or joins
+  - spelling: agg
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: agg
+    kind: key
+    places:
+      - $.semantic_models[].measures[]
+    reason: "how a measure aggregates; a measure's column is read, not its aggregation"
+  - spelling: agg_params
+    kind: key
+    places:
+      - $.semantic_models[].measures[]
+    reason: "how a measure aggregates; a measure's column is read, not its aggregation"
+  - spelling: agg_time_dimension
+    kind: key
+    places:
+      - $.metrics[]
+      - $.models[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: agg_time_dimension
+    kind: key
+    places:
+      - $.semantic_models[].measures[]
+    reason: the time dimension a measure aggregates along, which names no column
+  - spelling: analyses
+    kind: key
+    places:
+      - $
+    reason: declares a dbt resource this package does not reduce
+  - spelling: anchors
+    kind: key
+    places:
+      - $
+    reason: holds YAML anchors for use elsewhere in the file, and declares nothing itself
+  - spelling: base_metric
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: calculation
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: catalog
+    kind: key
+    places:
+      - $.sources[]
+    reason: where the source lives in the warehouse; a source is read by its name, schema and table
+  - spelling: checks
+    kind: key
+    places:
+      - $
+    reason: declares a dbt resource this package does not reduce
+  - spelling: classifiers
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: a warehouse governance setting, which declares no key or join
+  - spelling: codec
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: a warehouse storage setting, which declares no key or join
+  - spelling: column_mask
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: a warehouse governance setting, which declares no key or join
+  - spelling: column_name
+    kind: key
+    places:
+      - $.models[].columns[].data_tests[]
+      - $.models[].columns[].data_tests[].relationships
+      - $.models[].columns[].tests[]
+      - $.models[].columns[].tests[].relationships
+      - $.models[].data_tests[]
+      - $.models[].data_tests[].unique_combination_of_columns
+      - $.models[].tests[]
+      - $.models[].tests[].unique_combination_of_columns
+    reason: names the column a model-level test runs on; a key or join is read only from a test listed under the column
+  - spelling: config
+    kind: key
+    places:
+      - $.models[]
+      - $.models[].columns[]
+      - $.semantic_models[].dimensions[]
+      - $.semantic_models[].measures[]
+      - $.sources[]
+      - $.sources[].tables[]
+      - $.sources[].tables[].columns[]
+    reason: dbt configuration, which declares no key, join or source here
+  - spelling: config
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: config
+    kind: key
+    places:
+      - $.models[].columns[].data_tests[]
+      - $.models[].columns[].data_tests[].relationships
+      - $.models[].columns[].tests[]
+      - $.models[].columns[].tests[].relationships
+      - $.models[].data_tests[]
+      - $.models[].data_tests[].unique_combination_of_columns
+      - $.models[].tests[]
+      - $.models[].tests[].unique_combination_of_columns
+    reason: "the test's configuration, such as its severity, which changes nothing it declares"
+  - spelling: constant_properties
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: constraints
+    kind: key
+    places:
+      - $.models[]
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: constraints dbt enforces in the warehouse; a declared key is read from tests alone
+  - spelling: conversion_metric
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: conversion_type_params
+    kind: key
+    places:
+      - $.metrics[].type_params
+    reason: "a parameter of a metric type other than `simple`; a metric's measure is the one parameter read"
+  - spelling: create_metric
+    kind: key
+    places:
+      - $.semantic_models[].measures[]
+    reason: asks dbt to create a metric from the measure, which names no column
+  - spelling: create_metric_display_name
+    kind: key
+    places:
+      - $.semantic_models[].measures[]
+    reason: documentation, which declares no key, join or source
+  - spelling: cumulative_type_params
+    kind: key
+    places:
+      - $.metrics[].type_params
+    reason: "a parameter of a metric type other than `simple`; a metric's measure is the one parameter read"
+  - spelling: data_tests
+    kind: key
+    places:
+      - $
+    reason: "a data test's properties declared as a resource of its own; keys and joins are read from a model's tests"
+  - spelling: data_tests
+    kind: key
+    places:
+      - $.sources[]
+      - $.sources[].tables[]
+      - $.sources[].tables[].columns[]
+    reason: tests on a source, which declare nothing this package reads
+  - spelling: data_type
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: "the column's type, which this package takes from the warehouse, not from a declaration"
+  - spelling: database
+    kind: key
+    places:
+      - $.sources[]
+    reason: where the source lives in the warehouse; a source is read by its name, schema and table
+  - spelling: databricks_tags
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: a warehouse governance setting, which declares no key or join
+  - spelling: defaults
+    kind: key
+    places:
+      - $.semantic_models[]
+    reason: "defaults for a semantic model's measures, which name no column"
+  - spelling: denominator
+    kind: key
+    places:
+      - $.metrics[].type_params
+    reason: "a parameter of a metric type other than `simple`; a metric's measure is the one parameter read"
+  - spelling: denominator
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: deprecation_date
+    kind: key
+    places:
+      - $.models[]
+    reason: "governs the model's lifecycle, not its grain or joins"
+  - spelling: derived_semantics
+    kind: key
+    places:
+      - $.models[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: description
+    kind: key
+    places:
+      - $.metrics[]
+      - $.models[]
+      - $.models[].columns[]
+      - $.models[].columns[].data_tests[]
+      - $.models[].columns[].data_tests[].relationships
+      - $.models[].columns[].tests[]
+      - $.models[].columns[].tests[].relationships
+      - $.models[].data_tests[]
+      - $.models[].data_tests[].unique_combination_of_columns
+      - $.models[].tests[]
+      - $.models[].tests[].unique_combination_of_columns
+      - $.semantic_models[]
+      - $.semantic_models[].dimensions[]
+      - $.semantic_models[].measures[]
+      - $.sources[]
+      - $.sources[].tables[]
+      - $.sources[].tables[].columns[]
+    reason: documentation, which declares no key, join or source
+  - spelling: dimension
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: docs
+    kind: key
+    places:
+      - $.models[]
+    reason: documentation, which declares no key, join or source
+  - spelling: entities
+    kind: key
+    places:
+      - $.semantic_models[]
+    reason: "a semantic model's entities, which this package does not read; joins are read from relationships tests"
+  - spelling: entity
+    kind: key
+    places:
+      - $.metrics[]
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: exposures
+    kind: key
+    places:
+      - $
+    reason: declares a dbt resource this package does not reduce
+  - spelling: expr
+    kind: key
+    places:
+      - $.metrics[].type_params
+    reason: "a parameter of a metric type other than `simple`; a metric's measure is the one parameter read"
+  - spelling: expr
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: external
+    kind: key
+    places:
+      - $.sources[].tables[]
+    reason: "an external table's definition in the warehouse, which declares no column"
+  - spelling: fill_nulls_with
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: filter
+    kind: key
+    places:
+      - $.metrics[]
+      - $.metrics[].type_params
+    reason: narrows the rows a metric reads; the measure it reads is read, not its filter
+  - spelling: freshness
+    kind: key
+    places:
+      - $.sources[]
+      - $.sources[].tables[]
+    reason: configures source freshness, which declares no table or column
+  - spelling: functions
+    kind: key
+    places:
+      - $
+    reason: declares a dbt resource this package does not reduce
+  - spelling: grain_to_date
+    kind: key
+    places:
+      - $.metrics[].type_params
+    reason: "a parameter of a metric type other than `simple`; a metric's measure is the one parameter read"
+  - spelling: grain_to_date
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: granularity
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: the time grain of a time-spine column, which declares no key or join
+  - spelling: group
+    kind: key
+    places:
+      - $.models[]
+    reason: names the group the model belongs to, not its grain or joins
+  - spelling: group
+    kind: key
+    places:
+      - $.metrics[]
+    reason: names the group the resource belongs to, not its grain or joins
+  - spelling: groups
+    kind: key
+    places:
+      - $
+    reason: declares a dbt resource this package does not reduce
+  - spelling: hidden
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: identifier
+    kind: key
+    places:
+      - $.models[]
+    reason: "the model's relation in the warehouse; the relation is read from Dagster (#179), not from here"
+  - spelling: identifier
+    kind: key
+    places:
+      - $.sources[].tables[]
+    reason: "the relation's name in the warehouse, where it differs from `name`; `name` alone is read"
+  - spelling: input_metric
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: input_metrics
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: is_partition
+    kind: key
+    places:
+      - $.semantic_models[].dimensions[]
+    reason: marks a dimension as a partition, which names no column
+  - spelling: join_to_timespine
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: label
+    kind: key
+    places:
+      - $.metrics[]
+      - $.semantic_models[].dimensions[]
+      - $.semantic_models[].measures[]
+    reason: documentation, which declares no key, join or source
+  - spelling: latest_version
+    kind: key
+    places:
+      - $.models[]
+    reason: "governs which version of the model a ref resolves to; a version's own columns are not read"
+  - spelling: loaded_at_field
+    kind: key
+    places:
+      - $.sources[]
+      - $.sources[].tables[]
+    reason: configures source freshness, which declares no table or column
+  - spelling: loader
+    kind: key
+    places:
+      - $.sources[]
+      - $.sources[].tables[]
+    reason: documentation, which declares no key, join or source
+  - spelling: macros
+    kind: key
+    places:
+      - $
+    reason: declares a dbt resource this package does not reduce
+  - spelling: meta
+    kind: key
+    places:
+      - $.models[]
+      - $.models[].columns[]
+      - $.sources[]
+      - $.sources[].tables[]
+      - $.sources[].tables[].columns[]
+    reason: free-form metadata, which declares no key, join or source
+  - spelling: metrics
+    kind: key
+    places:
+      - $.metrics[].type_params
+    reason: "a parameter of a metric type other than `simple`; a metric's measure is the one parameter read"
+  - spelling: metrics
+    kind: key
+    places:
+      - $.models[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: name
+    kind: key
+    places:
+      - $.models[].columns[].data_tests[]
+      - $.models[].columns[].data_tests[].relationships
+      - $.models[].columns[].tests[]
+      - $.models[].columns[].tests[].relationships
+      - $.models[].data_tests[]
+      - $.models[].data_tests[].unique_combination_of_columns
+      - $.models[].tests[]
+      - $.models[].tests[].unique_combination_of_columns
+    reason: "the test's own name in dbt's results, which changes nothing it declares"
+  - spelling: non_additive_dimension
+    kind: key
+    places:
+      - $.metrics[]
+      - $.semantic_models[].measures[]
+    reason: how a measure aggregates across a dimension, which names no column
+  - spelling: numerator
+    kind: key
+    places:
+      - $.metrics[].type_params
+    reason: "a parameter of a metric type other than `simple`; a metric's measure is the one parameter read"
+  - spelling: numerator
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: overrides
+    kind: key
+    places:
+      - $.sources[]
+    reason: overrides a source a package declares; this package reads the source a file declares
+  - spelling: percentile
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: percentile_type
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: period_agg
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: policy_tags
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: a warehouse governance setting, which declares no key or join
+  - spelling: primary_entity
+    kind: key
+    places:
+      - $.semantic_models[]
+    reason: "a semantic model's primary entity, which this package does not read"
+  - spelling: primary_entity
+    kind: key
+    places:
+      - $.models[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: quote
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: how dbt quotes the name, which changes no name this package reads
+  - spelling: quoting
+    kind: key
+    places:
+      - $.sources[]
+      - $.sources[].tables[]
+    reason: how dbt quotes the names, which changes no name this package reads
+  - spelling: relationships
+    kind: key
+    places:
+      - $.models[].data_tests[]
+      - $.models[].tests[]
+    reason: read on a column; on a model a relationships test has no column of its own to join from
+  - spelling: saved_queries
+    kind: key
+    places:
+      - $
+    reason: declares a dbt resource this package does not reduce
+  - spelling: seeds
+    kind: key
+    places:
+      - $
+    reason: declares a dbt resource this package does not reduce
+  - spelling: semantic_model
+    kind: key
+    places:
+      - $.models[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: snapshots
+    kind: key
+    places:
+      - $
+    reason: declares a dbt resource this package does not reduce
+  - spelling: static_analysis_off_reason
+    kind: key
+    places:
+      - $.models[]
+    reason: a Fusion static-analysis setting, which declares no key or join
+  - spelling: tags
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[]
+      - $.sources[].tables[]
+      - $.sources[].tables[].columns[]
+    reason: selection tags, which declare no key, join or source
+  - spelling: tests
+    kind: key
+    places:
+      - $
+    reason: "a data test's properties declared as a resource of its own; keys and joins are read from a model's tests"
+  - spelling: tests
+    kind: key
+    places:
+      - $.sources[]
+      - $.sources[].tables[]
+      - $.sources[].tables[].columns[]
+    reason: tests on a source, which declare nothing this package reads
+  - spelling: time_granularity
+    kind: key
+    places:
+      - $.metrics[]
+    reason: the default grain a metric is queried at, which names no measure
+  - spelling: time_spine
+    kind: key
+    places:
+      - $.models[]
+    reason: "marks the model as MetricFlow's time spine, which declares no key or join"
+  - spelling: ttl
+    kind: key
+    places:
+      - $.models[].columns[]
+      - $.sources[].tables[].columns[]
+    reason: a warehouse storage setting, which declares no key or join
+  - spelling: type_params
+    kind: key
+    places:
+      - $.semantic_models[].dimensions[]
+    reason: "a dimension's type parameters (its time grain), which name no column"
+  - spelling: unit_tests
+    kind: key
+    places:
+      - $
+    reason: declares a dbt resource this package does not reduce
+  - spelling: version
+    kind: key
+    places:
+      - $
+    reason: "the file format's version, which changes nothing this package reads"
+  - spelling: versions
+    kind: key
+    places:
+      - $.models[]
+    reason: "a versioned model's versions; the model's own columns and tests are read, not a version's"
+  - spelling: where
+    kind: key
+    places:
+      - $.models[].columns[].data_tests[].relationships
+      - $.models[].columns[].tests[].relationships
+      - $.models[].data_tests[].unique_combination_of_columns
+      - $.models[].tests[].unique_combination_of_columns
+    reason: filters the rows the test checks; the key or join it declares is read as if unfiltered
+  - spelling: window
+    kind: key
+    places:
+      - $.metrics[].type_params
+    reason: "a parameter of a metric type other than `simple`; a metric's measure is the one parameter read"
+  - spelling: window
+    kind: key
+    places:
+      - $.metrics[]
+    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+  - spelling: model
+    kind: input
+    places:
+      - relationships
+      - unique
+      - unique_combination_of_columns
+    reason: dbt passes the model under test; it is never written in a declaration
+  - spelling: column_name
+    kind: input
+    places:
+      - relationships
+      - unique
+    reason: dbt passes the column a column-level test is listed under; the column is read from there
+  - spelling: quote_columns
+    kind: input
+    places:
+      - unique_combination_of_columns
+    reason: how the test quotes the columns, not which columns the key holds
