@@ -276,7 +276,10 @@ The engine is pinned to `exmergo-dex-core==1.8.0` here and in CI, which is
 **not** what the `[dex]` extra publishes. The extra is
 `exmergo-dex-core~=1.8`, so consumers are not forced onto
 one release; the exact pin is where the demonstration lives, because a
-claim about what passed should name the version it passed against.
+claim about what passed should name the version it passed against. What each
+engine release changed for this package, and which release a behaviour
+needs, is listed in
+[`registries/engine-releases.yml`](https://github.com/catincloud-labs/dagster-dex/blob/main/registries/engine-releases.yml).
 
 ### Against dex-core's own contract
 

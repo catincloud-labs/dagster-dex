@@ -1,0 +1,334 @@
+# Copyright 2026 David Anaya
+# SPDX-License-Identifier: Apache-2.0
+#
+# What each exmergo-dex-core release changed for dagster-dex: one entry per
+# engine behaviour this package depends on, with the release that introduced
+# it. One file for one subject (#249, ruling 2.5). It ships in neither the
+# wheel nor the sdist (#249, ruling 2.9). `README.md` links it beside the
+# engine range, under *Running it* (#249, rulings 3.3 and 3.6).
+#
+# It gathers facts written elsewhere and moves none of them: the entries in
+# `CHANGELOG.md` stay as written, and the `*_FROM` constants stay in the files
+# that read them (#249, ruling 2.5). Each entry's `places` lists the tracked
+# files that state or act on its fact, which is where it was gathered from.
+#
+# Read by `tests/test_engine_releases.py`, through `scripts/load_registry.py`,
+# which refuses a key written twice. That test checks this file's shape, and
+# holds it equal to every `*_FROM` constant and to each conditional entry of
+# `_DECLINED` in `tests/test_upstream_contract.py` (#249, ruling 7.8). It reads
+# those files as text and imports none of them, so it runs in the step with
+# no engine installed.
+#
+# What depends on means here. An entry is one engine behaviour, introduced
+# in one release, that something in this tree gates on, implements against,
+# demonstrates or declines. Behaviours the tree names as one (one upstream
+# change, one sentence, one gate) are one entry, even across several
+# constants; behaviours one release shipped that the tree gates on or
+# demonstrates apart are separate entries. An engine behaviour the tree only
+# describes, and acts on nowhere, has no entry.
+#
+# `kind` says what `release` means:
+#
+#   changed   the release that introduced the behaviour. Releases do not
+#             change, so the fact may be written down.
+#   read_at   the release a reading was taken at, not where anything changed.
+#             A later release may read the same.
+#
+# `constants` names each `*_FROM` constant that states the entry's release,
+# by the file that holds it; the test holds the constant's version to
+# `release`. `declined` names a contract `_DECLINED` declines under a
+# `hasattr` condition; the test holds `release`'s minor to the one the comment
+# above those conditions gives.
+#
+# A person reads dex-core's own changelog, `CHANGELOG.md` in the exmergo/dex
+# repository, in the change that adds an entry, and checks the release there
+# (#249, ruling 5.3). A change that adds a `*_FROM` constant adds its entry in
+# the same change, or the comparison is red.
+
+entries:
+  - id: entry_point_group_resolved
+    release: "1.6.0"
+    kind: changed
+    says: >-
+      The engine resolves the `exmergo_dex_core.projects` entry-point group and
+      calls what it resolves with a `ProjectContext`. Below it the group is not
+      resolved at all, so the package installs and is never found; this is why
+      the entry point names `dex:project_from_context`, a factory.
+    upstream: ["exmergo/dex#171"]
+    places:
+      - pyproject.toml
+      - AGENTS.md
+      - README.md
+      - CHANGELOG.md
+      - docs/design/implementing-a-format.md
+      - scripts/drive_dex_against_the_wheel.py
+      - scripts/drive_the_write_path_against_the_wheel.py
+
+  - id: path_optional
+    release: "1.6.0"
+    kind: changed
+    says: >-
+      `SourceTable.path` is `str | None`, defaulting to `None`, and so is a
+      semantic model's `path`. This package passes `None` where it has no
+      file, where it passed an undocumented `""` while the field was required.
+    upstream: ["exmergo/dex#193"]
+    places:
+      - src/dagster_dex/dex.py
+      - AGENTS.md
+
+  - id: layer_notes
+    release: "1.6.0"
+    kind: changed
+    says: >-
+      The transform layer and the semantic layer carry `notes`, which
+      `to_transform_layer` and `to_semantic_layer` set from
+      `transform_layer_notes` and `semantic_layer_notes`.
+    places:
+      - src/dagster_dex/dex.py
+      - AGENTS.md
+
+  - id: placing_project
+    release: "1.6.4"
+    kind: changed
+    says: >-
+      `PlacingProject` ships, with `PlacingProjectContract`: reconcile places an
+      edit through the format's `edit_path` rather than a hardcoded dbt path,
+      and a plan's containment is checked against the format's
+      `editing_surface()` rather than dbt's model paths. Below it the write
+      tier has no door, which is part of why the published floor is where it
+      is.
+    upstream: ["exmergo/dex#257", "exmergo/dex#258", "exmergo/dex#263"]
+    places:
+      - src/dagster_dex/dex.py
+      - pyproject.toml
+      - tests/test_upstream_contract.py
+      - scripts/drive_the_write_path_against_the_wheel.py
+
+  - id: load_declared
+    release: "1.7.0"
+    kind: changed
+    says: >-
+      `load()` is declared on `PlacingProject`. Two of the engine's callers
+      needed it before any protocol declared it, which this package filed;
+      `EditableDexProject.load()` predates the declaration.
+    upstream: ["exmergo/dex#328", "exmergo/dex#336"]
+    places:
+      - AGENTS.md
+      - src/dagster_dex/dex.py
+      - pyproject.toml
+      - CHANGELOG.md
+
+  - id: apply_rechecks_containment
+    release: "1.7.0"
+    kind: changed
+    says: >-
+      `transform apply` re-checks a stored edit's containment at apply time,
+      so an edit whose path was rewritten to leave the format's surface is
+      refused hard. Leg 15 of the whole-loop walk is that refusal.
+    upstream: ["exmergo/dex#336"]
+    places:
+      - examples/walk_the_whole_loop.py
+      - CHANGELOG.md
+
+  - id: write_tier_contract_assertions
+    release: "1.7.0"
+    kind: changed
+    says: >-
+      dex-core's `EditableProjectContract` and `PlacingProjectContract` gain the
+      three assertions that fail on the write-path defects recorded here; none
+      of them is in those contracts at 1.6.6.
+    upstream: ["exmergo/dex#336"]
+    places:
+      - docs/design/verification.md
+      - AGENTS.md
+
+  - id: composite_grain_reconcile_declines
+    release: "1.8.0"
+    kind: changed
+    says: >-
+      A reconcile against a composite-grain declaration declines with the
+      combination named, where it discarded the edit silently before. The
+      published floor was raised to this release for it.
+    upstream: ["exmergo/dex#337"]
+    places:
+      - AGENTS.md
+      - CHANGELOG.md
+
+  - id: declared_grain_verified
+    release: "1.8.0"
+    kind: changed
+    says: >-
+      `maintain grain` verifies the grains a project declares
+      (`declared_grain_not_unique`), reading the `declared_composite_keys`
+      this package supplies. Leg 13 of the whole-loop walk shows it in both
+      directions.
+    places:
+      - examples/walk_the_whole_loop.py
+      - CHANGELOG.md
+
+  - id: semantic_catalog_contract
+    release: "1.9.0"
+    kind: changed
+    says: >-
+      `SemanticCatalogContract` ships, for the read catalog
+      `SemanticCatalogProject.semantic_catalog()` returns. This package builds
+      no catalog, so it declines the contract.
+    declined: SemanticCatalogContract
+    places:
+      - tests/test_upstream_contract.py
+      - docs/design/verification.md
+
+  - id: reconcile_splices
+    release: "1.10.0"
+    kind: changed
+    says: >-
+      Reconcile splices an edit into a declaration rather than reprinting the
+      whole document, so a file's comments survive an apply. Below it every
+      comment in the file is lost.
+    upstream: ["exmergo/dex#429", "exmergo/dex#432"]
+    constants:
+      - {path: tests/test_dex_bridge.py, name: SPLICE_FROM}
+    places:
+      - tests/test_dex_bridge.py
+      - CHANGELOG.md
+
+  - id: maintain_declare
+    release: "1.10.0"
+    kind: changed
+    says: >-
+      The module `maintain.declare` arrives. It shares a release with the
+      splice and is a separate fact.
+    constants:
+      - {path: tests/test_dex_bridge.py, name: DECLARE_FROM}
+    places:
+      - tests/test_dex_bridge.py
+
+  - id: reconcile_follows_data_tests
+    release: "1.10.0"
+    kind: changed
+    says: >-
+      Reconcile follows a file's or a list's `data_tests:` spelling and
+      appends to an existing `data_tests:` list. Below it reconcile misses a
+      test listed there, which is why the whole-loop walk keeps `tests:`
+      while the tested pin is below this release.
+    places:
+      - src/dagster_dex/declarations.py
+      - examples/walk_the_whole_loop.py
+      - CHANGELOG.md
+
+  - id: semantic_catalog_source_contract
+    release: "1.11.0"
+    kind: changed
+    says: >-
+      The catalog assertions move out of `SemanticCatalogContract` into its
+      new base, `SemanticCatalogSourceContract`. This package declines it for
+      the child's reason.
+    declined: SemanticCatalogSourceContract
+    places:
+      - tests/test_upstream_contract.py
+      - docs/design/verification.md
+
+  - id: verify_judges_format
+    release: "1.12.5"
+    kind: changed
+    says: >-
+      `maintain verify` reads `model_relations` through the project format
+      seam for a format that is not dbt, and judges a declared key on this
+      one. 1.8.0 to 1.9.1 ship no verify, and 1.9.2 to 1.12.4 suppress its
+      checks on such a format ("maintain verify needs a dbt project"). Below it every declared key is reported not
+      measured, and the engine is not opened.
+    constants:
+      - {path: src/dagster_dex/dex.py, name: VERIFY_JUDGES_FROM}
+      - {path: tests/test_dex_bridge.py, name: VERIFY_SEAM_FROM}
+      - {path: examples/run_declared_key_checks.py, name: JUDGED_FROM}
+    places:
+      - src/dagster_dex/dex.py
+      - tests/test_dex_bridge.py
+      - tests/test_executor.py
+      - examples/run_declared_key_checks.py
+      - docs/design/dagster-to-dex.md
+      - docs/design/verification.md
+      - CHANGELOG.md
+
+  - id: reconcile_writes_data_tests
+    release: "1.12.7"
+    kind: changed
+    says: >-
+      Reconcile writes `data_tests:` into a file with no spelling to follow,
+      where 1.12.6 wrote `tests:`. The parser reads both keys, so what
+      reconcile writes is read back either way.
+    upstream: ["exmergo/dex#490", "exmergo/dex#513"]
+    places:
+      - src/dagster_dex/declarations.py
+      - CHANGELOG.md
+
+  - id: reader_reads_arguments
+    release: "1.13.1"
+    kind: changed
+    says: >-
+      exmergo-dex-core's schema-YAML reader reads a test's inputs under
+      `arguments:` as well as beside the test's name, `arguments` winning,
+      and a test named by `test_name:`; a `relationships` test's
+      `to: source('s', 't')` is read under `arguments:` as a join to `s.t`, as
+      it already was beside the name. Up to 1.13.0 it read neither form. This
+      package's parser reads both, as that reader does from here.
+    upstream: ["exmergo/dex#565", "exmergo/dex#566"]
+    places:
+      - src/dagster_dex/declarations.py
+      - CHANGELOG.md
+
+  - id: grain_coverage
+    release: "1.17.5"
+    kind: changed
+    says: >-
+      `VerifyResult.grain_coverage` carries a record per declared key, and a
+      key passes only on a `proven` record. Below it a key passes only once
+      every route to not judged is ruled out from verify's notes; an engine at
+      or above it whose result lacks the field is refused the note path.
+    constants:
+      - {path: src/dagster_dex/dex.py, name: GRAIN_COVERAGE_FROM}
+    places:
+      - src/dagster_dex/dex.py
+      - src/dagster_dex/checks.py
+      - tests/test_upstream_contract.py
+      - docs/design/dagster-to-dex.md
+      - CHANGELOG.md
+
+  - id: value_masked
+    release: "1.17.5"
+    kind: changed
+    says: >-
+      The warehouse adapters put `<value withheld>` in place of a value a
+      refusal quotes, so no row value reaches a check's result.
+    constants:
+      - {path: tests/test_executor.py, name: VALUE_MASKED_FROM}
+    places:
+      - tests/test_executor.py
+
+  - id: foreign_key_coverage
+    release: "1.18.0"
+    kind: changed
+    says: >-
+      `maintain verify` measures each declared foreign key against its parent
+      and reports a child value the parent lacks as `foreign_key_orphans`,
+      recording every key under `foreign_key_coverage`. Below it verify judges
+      a declared join only through dbt's own `relationships` results, so on
+      this format it measures none.
+    constants:
+      - {path: tests/test_dex_bridge.py, name: FOREIGN_KEY_COVERAGE_FROM}
+    places:
+      - tests/test_dex_bridge.py
+
+  - id: reader_parity_marks
+    release: "1.19.4"
+    kind: read_at
+    says: >-
+      The release the parity check's marks were read at: the newest the
+      `[dex]` range admitted on 2026-12-09. The check compares this package's
+      parser with exmergo-dex-core's schema-YAML reader from here on and skips
+      older releases, whose reader reads several of its cases otherwise.
+    constants:
+      - {path: tests/test_dex_bridge.py, name: PARITY_FROM}
+    places:
+      - tests/test_dex_bridge.py
+      - docs/design/verification.md
