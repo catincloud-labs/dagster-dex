@@ -786,7 +786,7 @@ out: it needs no tag and runs on every pull request.
 | `DEX_UPSTREAM_CONTRACT_REQUIRED` | The `v1.4.0` forced red, recorded in `upstream-main.yml` | recorded |
 | Criterion guard, `tests/conftest.py` | Four arms in `tests/test_criterion_guard.py` | standing |
 | Upstream contract coverage guard | Fired for 1.9.0 and 1.11.0, recorded on #64 and #86 | recorded |
-| `scripts/file_upstream_red.py` | `tests/test_file_upstream_red.py`; two forced reds | standing and recorded |
+| `scripts/file_upstream_red.py` | `tests/test_file_upstream_red.py`; two forced reds, recorded on this page | standing and recorded |
 | `dbt newest`, and the schema-fetch arm of `upstream main` | The resolver and `FetchFailed` in `tests/test_dbt_spelling.py`; four forced reds measured on a desk (2026-12-09), recorded on #257, their dispatches owed | standing and recorded |
 | Parity with exmergo-dex-core's reader, in `tests/test_dex_bridge.py` | Each kept difference aligned in turn, each parser branch the cases read deleted, and the marks ignored, against 1.19.4 (2026-12-09), recorded on #283 | recorded |
 | dex-core's write contracts | The seven mutations above, at both ends of the range, recorded on this page | recorded |

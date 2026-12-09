@@ -54,6 +54,6 @@ the axes table names to a job that exists; and each *Kind* cell of the guard
 table to the kinds its lead-in defines. A *Tier* cell begins with a tier, and
 the Status vocabulary above is the one the header check takes.
 
-It does not check that the
-Reviewed commit exists, and it cannot check that the prose is true;
-re-reading against the code is what the Reviewed line records.
+It does not check that the Reviewed commit exists, and it cannot check that
+the prose is true; re-reading against the code is what the Reviewed line
+records.

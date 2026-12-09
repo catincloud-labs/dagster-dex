@@ -72,10 +72,11 @@ VERIFICATION = DESIGN / "verification.md"
 
 _STATUSES = frozenset({"living", "frozen", "dead"})
 #: The kinds of red arm a *Kind* cell of *Where each guard's red arm lives*
-#: may hold: `standing`, `recorded`, both as `standing and recorded`, or
-#: `none` alone. The table's lead-in defines exactly these words (#249, rulings
-#: 6.1 and 7.9); where an arm was recorded is said in the *Red arm* cell.
-_KINDS = frozenset({"standing", "recorded", "none"})
+#: may hold: `standing`, `recorded`, both as `standing and recorded`, in this
+#: order, or `none` alone. The table's lead-in defines exactly these words
+#: (#249, rulings 6.1 and 7.9); where an arm was recorded is said in the *Red
+#: arm* cell.
+_KINDS = ("standing", "recorded", "none")
 #: The jobs *The jobs, and what each one proves* leaves out on purpose, by
 #: workflow and job id, each with its reason (#249, ruling 5.5). A job of a
 #: workflow the table names is in the table or here, never both and never
@@ -438,10 +439,13 @@ def _tier_of_protocols() -> dict[str, int]:
     return tested
 
 
-def _both_ways(listed: set[str], held: set[str]) -> list[str]:
-    return [f"no row for {name}" for name in sorted(held - listed)] + [
-        f"a row naming {name}, which is not in the code" for name in sorted(listed - held)
-    ]
+def _both_ways(listed: list[str], held: set[str]) -> list[str]:
+    repeated = sorted({name for name in listed if listed.count(name) > 1})
+    return (
+        [f"no row for {name}" for name in sorted(held - set(listed))]
+        + [f"a row naming {name}, which is not in the code" for name in sorted(set(listed) - held)]
+        + [f"more than one row naming {name}" for name in repeated]
+    )
 
 
 def _first_ticked(cell: str, prefix: str = "") -> str:
@@ -465,7 +469,7 @@ def _first_ticked(cell: str, prefix: str = "") -> str:
     ids=["README.md", "AGENTS.md"],
 )
 def test_a_tier_table_names_the_protocols_tier_of_tests(name: str, heading: str, column: str):
-    listed = {_first_ticked(row[column]) for row in _table(REPO / name, heading, column)}
+    listed = [_first_ticked(row[column]) for row in _table(REPO / name, heading, column)]
     wrong = _both_ways(listed, set(_tier_of_protocols()))
     assert not wrong, f"{name}, {heading!r}: {wrong}"
 
@@ -477,7 +481,7 @@ def test_the_write_tiers_table_names_the_frozen_dataclasses():
         if isinstance(found, type) and dataclasses.is_dataclass(found) and found.__dataclass_params__.frozen:
             held.add(name)
     rows = _table(DESIGN / "implementing-a-format.md", "The seam, in tiers", "Type")
-    listed = {_first_ticked(row["Type"], "dagster_dex.protocol.") for row in rows}
+    listed = [_first_ticked(row["Type"], "dagster_dex.protocol.") for row in rows]
     wrong = _both_ways(listed, held)
     assert not wrong, f"implementing-a-format.md, the write tier's vocabulary: {wrong}"
 
@@ -492,7 +496,7 @@ def test_the_contracts_table_names_the_contracts_conformance_exports():
         for name in conformance.__all__
         if name.endswith("Contract") and isinstance(getattr(conformance, name), type)
     }
-    listed = {_first_ticked(row["Contract"], "dagster_dex.conformance.") for row in _contract_rows()}
+    listed = [_first_ticked(row["Contract"], "dagster_dex.conformance.") for row in _contract_rows()]
     wrong = _both_ways(listed, held)
     assert not wrong, f"implementing-a-format.md, *The contracts and their hooks*: {wrong}"
 
@@ -510,7 +514,7 @@ def test_every_tier_cell_begins_with_a_tier_tier_of_returns():
 def test_step_2_names_the_parsers_declarations_exports():
     held = {name for name in declarations.__all__ if inspect.isfunction(getattr(declarations, name))}
     rows = _table(DESIGN / "dagster-to-dex.md", "Step 2: the declarations, and the neutral model", "Constructor argument")
-    listed = {_first_ticked(row["Parser"], "dagster_dex.declarations.") for row in rows}
+    listed = [_first_ticked(row["Parser"], "dagster_dex.declarations.") for row in rows]
     wrong = _both_ways(listed, held)
     assert not wrong, f"dagster-to-dex.md, *Step 2*: {wrong}"
 
@@ -525,10 +529,10 @@ def _jobs(workflow: str) -> dict[str, str]:
 
 def _shown_as(name: str) -> re.Pattern[str]:
     """A job's name as a pattern a table cell is matched against in full: a
-    matrix expression stands for any text, so `python 3.x (engine-free)`
+    matrix expression stands for one word, so `python 3.x (engine-free)`
     reads `python ${{ matrix.python }} (engine-free)`."""
 
-    return re.compile(".+".join(re.escape(part) for part in re.split(r"\$\{\{.*?\}\}", name)))
+    return re.compile(r"\S+".join(re.escape(part) for part in re.split(r"\$\{\{.*?\}\}", name)))
 
 
 def test_the_jobs_table_names_every_job_of_its_workflows():
@@ -540,8 +544,12 @@ def test_the_jobs_table_names_every_job_of_its_workflows():
         workflow = _first_ticked(row["Workflow"]) + ".yml"
         workflows.add(workflow)
         jobs = _jobs(workflow)
+        if not _TICKED.findall(row["Job"]):
+            wrong.append(f"the row {row['Job']!r} names no job in backticks")
         for shown in _TICKED.findall(row["Job"]):
             hits = [job_id for job_id, name in jobs.items() if _shown_as(name).fullmatch(shown)]
+            if len(hits) == 1 and (workflow, hits[0]) in named:
+                wrong.append(f"more than one row naming {shown!r}")
             if len(hits) == 1:
                 named.add((workflow, hits[0]))
             else:
@@ -567,10 +575,12 @@ def _guard_section() -> list[str]:
 
 
 def _is_a_kind(cell: str) -> bool:
+    """`none` alone, or one or both of the other kinds, in `_KINDS`'s order."""
+
     words = cell.split(" and ")
     if words == ["none"]:
         return True
-    return len(set(words)) == len(words) and set(words) <= _KINDS - {"none"}
+    return words == [kind for kind in _KINDS if kind != "none" and kind in words]
 
 
 def test_every_kind_cell_holds_only_the_defined_kinds():
@@ -580,9 +590,11 @@ def test_every_kind_cell_holds_only_the_defined_kinds():
 
 
 def test_the_guard_tables_lead_in_defines_exactly_the_kinds():
-    lead_in = " ".join(line for line in _guard_section() if not line.startswith("|"))
+    section = _guard_section()
+    table = next(i for i, line in enumerate(section) if line.startswith("|"))
+    lead_in = " ".join(section[:table])
     defined = {word.lower() for word in re.findall(r"\b(\w+) means\b", lead_in)}
-    assert defined == _KINDS, f"the lead-in defines {sorted(defined)}; the *Kind* cells take {sorted(_KINDS)}"
+    assert defined == set(_KINDS), f"the lead-in defines {sorted(defined)}; the *Kind* cells take {sorted(_KINDS)}"
 
 
 def test_the_design_readme_states_the_statuses_the_header_check_takes():
