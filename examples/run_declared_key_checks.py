@@ -107,40 +107,43 @@ DECLARATIONS = {
     "declarations/dim_store.yml": """\
 models:
   - name: dim_store
-    tests:
+    data_tests:
       - unique_combination_of_columns:
-          combination_of_columns: [region, store_code]
+          arguments:
+            combination_of_columns: [region, store_code]
 """,
     "declarations/fact_orders.yml": """\
 models:
   - name: fact_orders
     columns:
       - name: order_id
-        tests: [unique, not_null]
+        data_tests: [unique, not_null]
       - name: store_code
-        tests:
-          - relationships: {to: "ref('dim_store')", field: store_code}
+        data_tests:
+          - relationships:
+              arguments: {to: "ref('dim_store')", field: store_code}
 """,
     "declarations/dim_customer.yml": """\
 models:
   - name: dim_customer
-    tests:
+    data_tests:
       - unique_combination_of_columns:
-          combination_of_columns: [customer_id, region]
+          arguments:
+            combination_of_columns: [customer_id, region]
 """,
     "declarations/dim_customer_id.yml": """\
 models:
   - name: dim_customer
     columns:
       - name: customer_id
-        tests: [unique]
+        data_tests: [unique]
 """,
     "declarations/stg_returns.yml": """\
 models:
   - name: stg_returns
     columns:
       - name: return_id
-        tests: [unique]
+        data_tests: [unique]
 """,
 }
 

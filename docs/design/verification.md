@@ -481,10 +481,11 @@ those.
 
 - **The refusing arm is read first.** Each format `dagster_dex.planted` ships
   has to fail exactly the tests it is built to fail, with the error it is built
-  to raise, and pass every other test of its tier's contract: the three tier-2
-  classes run the tier-2 contract's tests, and the five tier-3 classes the
-  tier-3 contract's. `SourceBlindProject` and `RaisingProject` are tier 2. The
-  other four are tier 3. Which tests each fails is in its class docstring:
+  to raise, and pass every other test of its tier's contract: the tier-2
+  classes run the tier-2 contract's tests, and the tier-3 classes the
+  tier-3 contract's. `SourceBlindProject`, `RaisingProject`,
+  `DataTestsBlindProject` and `ArgumentsBlindProject` are tier 2. The
+  rest are tier 3. Which tests each fails is in its class docstring:
   four for `ConfirmBlindProject`, and one each for the three write-path
   defects on record
   ([*The measurement, and what it was measured against*](#the-measurement-and-what-it-was-measured-against)),
@@ -679,8 +680,8 @@ and its red arms are not read here.
 | dex-core's write contracts | The seven mutations above, at both ends of the range | recorded, here |
 | Read-path driver | None found | none |
 | Write-path driver | Pre-write-tier tree and four mutations | recorded, #25; re-run here |
-| `dagster_dex.conformance`, in `tests/test_conformance.py` | The six formats `dagster_dex.planted` ships, each held to the tests it fails; a corrected defect (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
-| The shipped contract from the wheel | The same six formats, read per test; each defect corrected, a wheel missing either module, a dropped test, an editable install (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
+| `dagster_dex.conformance`, in `tests/test_conformance.py` | The formats `dagster_dex.planted` ships, each held to the tests it fails; a corrected defect (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
+| The shipped contract from the wheel | The same formats, read per test; each defect corrected, a wheel missing either module, a dropped test, an editable install (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
 | `scripts/check_readme_excerpt.py` | `tests/test_readme_excerpt.py` | standing |
 | The whole loop's impact assertion | The `deps=` edge removed | recorded, `checks.yml` |
 | The other two real-Dagster example steps | None found | none |

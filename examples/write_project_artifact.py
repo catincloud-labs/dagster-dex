@@ -56,7 +56,7 @@ models:
   - name: dim_date
     columns:
       - name: date_key
-        tests:
+        data_tests:
           - unique
           - not_null
 """,

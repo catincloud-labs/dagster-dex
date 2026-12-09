@@ -254,10 +254,11 @@ own. The wiring, which assertion matters most and why, and what of the
 contract is public surface are in its module docstring,
 `help(dagster_dex.conformance)`.
 
-To watch the contract refuse before trusting its green, wire one of the six
-formats in `dagster_dex.planted` to its contract: two go to the tier-2
-contract and four to the tier-3 one, and each fails exactly the tests its
-docstring names (`help(dagster_dex.planted)`). The design guide's
+To watch the contract refuse before trusting its green, wire one of the
+formats in `dagster_dex.planted` to its contract: those wrapping
+`DagsterProject` go to the tier-2 contract and those wrapping
+`EditableDagsterProject` to the tier-3 one, and each fails exactly the tests
+its docstring names (`help(dagster_dex.planted)`). The design guide's
 [*Watching it refuse*](https://github.com/catincloud-labs/dagster-dex/blob/main/docs/design/implementing-a-format.md#watching-it-refuse)
 lists them.
 

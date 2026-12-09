@@ -48,7 +48,13 @@ REPO = Path(__file__).resolve().parent.parent
 MODULE = REPO / "scripts" / "a_format_outside_the_tree.py"
 
 #: The classes wired to the tier-2 contract, and those wired to tier 3.
-TIER_TWO = ("TestDagsterProject", "TestSourceBlindProject", "TestRaisingProject")
+TIER_TWO = (
+    "TestDagsterProject",
+    "TestSourceBlindProject",
+    "TestRaisingProject",
+    "TestDataTestsBlindProject",
+    "TestArgumentsBlindProject",
+)
 TIER_THREE = (
     "TestEditableDagsterProject",
     "TestConfirmBlindProject",
@@ -71,6 +77,14 @@ REFUSING = {
     "TestRaisingProject": {
         "test_malformed_input_never_raises": "yaml.",
         "test_malformed_input_is_explained_rather_than_silent": "yaml.",
+    },
+    # dbt's older spelling read alone (#115, #119), one spelling each.
+    "TestDataTestsBlindProject": {
+        "test_a_key_listed_under_data_tests_is_read": "AssertionError",
+    },
+    "TestArgumentsBlindProject": {
+        "test_a_composite_key_with_its_columns_under_arguments_is_read": "AssertionError",
+        "test_a_join_with_its_inputs_under_arguments_is_read": "AssertionError",
     },
     "TestConfirmBlindProject": {
         "test_an_unconfirmed_write_refuses_a_target_that_moved": "AssertionError",
