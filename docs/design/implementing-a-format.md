@@ -334,8 +334,9 @@ The tier-2 formats go to
 the tier-3 ones go to `dagster_dex.conformance.EditableProjectContract`
 through `an_edit_against_a_changed_target`. `DataTestsBlindProject` and
 `ArgumentsBlindProject` read only dbt's older spelling, and fail the cases the
-contract writes in its current one. The last three rows are the
-write-path defects this package has on record
+contract writes in its current one. `HalfRefusingProject`,
+`CreateBlindProject` and `PrefixMatchingProject` are the write-path defects
+this package has on record
 ([verification.md, *The measurement, and what it was measured against*](verification.md#the-measurement-and-what-it-was-measured-against)).
 
 `tests/test_conformance.py` holds each one, on every run, to exactly the

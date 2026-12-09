@@ -17,8 +17,8 @@ built wheel, outside this tree, in `scripts/run_the_shipped_contract_from_the_wh
 
 from __future__ import annotations
 
-import ast
 import importlib.util
+import inspect
 import tempfile
 from pathlib import Path
 
@@ -269,22 +269,30 @@ def _shipped():
     return names
 
 
-def _wheel_run():
-    """The wheel run's module, loaded by path: it is a script, not a package."""
+def _loaded(path):
+    """A script loaded by path, since `scripts/` is not a package."""
 
-    spec = importlib.util.spec_from_file_location(WHEEL_RUN.stem, WHEEL_RUN)
+    spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def _collected_classes():
-    """The `Test*` classes pytest collects from the module the wheel run copies."""
+def _wheel_run():
+    return _loaded(WHEEL_RUN)
 
-    tree = ast.parse(OUTSIDE_THE_TREE.read_text(encoding="utf-8"))
+
+def _collected_classes():
+    """The `Test*` classes pytest collects from the module the wheel run copies.
+
+    Read off the loaded module's namespace rather than its `class` statements,
+    since pytest collects a class bound there by assignment or import as well.
+    """
+
+    module = _loaded(OUTSIDE_THE_TREE)
     return {
-        node.name for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name.startswith("Test")
+        name for name, value in vars(module).items()
+        if name.startswith("Test") and inspect.isclass(value)
     }
 
 
@@ -315,7 +323,13 @@ def test_the_wheel_runs_lists_name_every_format_and_every_class_it_collects():
 def test_refusing_holds_what_the_planted_tables_hold():
     """`REFUSING` is a copy kept on purpose, since the wheel run reads none of
     the tree's test files. Held equal here, each kind of error by the prefix
-    a JUnit failure message reports it under."""
+    a JUnit failure message reports it under.
+
+    The prefix check is necessary, not sufficient: what raises can be a
+    subclass from another module (`yaml.parser.ParserError` for
+    `yaml.YAMLError`), so a prefix can begin the listed kind's name and still
+    miss the raised one. The wheel run, which reads the raised message, is the
+    authority on the prefix."""
 
     refusing = _wheel_run().REFUSING
     planted = {f"Test{cls.__name__}": tests for cls, tests in {**PLANTED, **PLANTED_WRITE}.items()}
@@ -331,8 +345,16 @@ def test_refusing_holds_what_the_planted_tables_hold():
 
 def test_the_watching_it_refuse_table_names_every_format_planted_ships():
     text = GUIDE.read_text(encoding="utf-8")
-    section = text.partition("\n### Watching it refuse\n")[2].partition("\n#")[0]
-    rows = [line for line in section.splitlines() if line.startswith("|")][2:]
+    section = text.partition("\n### Watching it refuse\n")[2].splitlines()
+    # The table is the first run of `|` lines; it ends at the first line that
+    # is not one. The header and its separator are the run's first two lines.
+    start = next((i for i, line in enumerate(section) if line.startswith("|")), len(section))
+    table = []
+    for line in section[start:]:
+        if not line.startswith("|"):
+            break
+        table.append(line)
+    rows = table[2:]
     named = {
         row.split("|")[1].strip().strip("`").removeprefix("dagster_dex.planted.")
         for row in rows
