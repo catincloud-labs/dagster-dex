@@ -20,6 +20,8 @@
 #          test's name, so `...data_tests[].relationships` is the mapping
 #          that test's inputs sit beside.
 #   value  a scalar value; each place is the path of the key holding it.
+#   default  a value the parser assumes where the key is not written; each
+#          place is the path of the key it stands for.
 #   test   a test's name; each place is a test list it is read from.
 #   input  a test's input; each place is the name of the test it belongs to.
 #   form   a text form inside a value; each place is the path of the key
@@ -281,7 +283,7 @@ kept:
     read_by: parse_semantics
     reads: the metric's type
   - spelling: simple
-    kind: value
+    kind: default
     places:
       - $.metrics[].type
     read_by: parse_semantics
@@ -426,7 +428,7 @@ ignored:
       - $.models[].data_tests[].unique_combination_of_columns
       - $.models[].tests[]
       - $.models[].tests[].unique_combination_of_columns
-    reason: names the column a model-level test runs on; a key or join is read only from a test listed under the column
+    reason: names a test's column; a key or join is read only from the column a test is listed under
   - spelling: config
     kind: key
     places:
@@ -466,7 +468,7 @@ ignored:
       - $.models[]
       - $.models[].columns[]
       - $.sources[].tables[].columns[]
-    reason: constraints dbt enforces in the warehouse; a declared key is read from tests alone
+    reason: a model's or a column's constraints; a declared key is read from tests alone, not from a constraint
   - spelling: conversion_metric
     kind: key
     places:

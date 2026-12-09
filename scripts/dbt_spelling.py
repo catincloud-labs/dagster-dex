@@ -23,7 +23,8 @@ and see them go red.
 
 - `read_side`, for each place a kept `key` is read at: a key either schema
   names there that is on neither list, and a kept key neither schema names
-  (#250, ruling 6.1); and a kept `value` that no enum at its place holds. A
+  (#250, ruling 6.1); and a kept `value` or `default` that no enum at its
+  place holds. A
   kept entry marked `allowed_by_neither` is red the other way round: when a
   schema comes to allow it.
 - `inputs`, for each kept `test`: the test is defined in a pinned
@@ -38,12 +39,16 @@ constrains the text of `to:` or `model:`, and `latest` gives the two only as
 `properties`, followed through `$ref`, `anyOf`, `oneOf`, `allOf` and the
 `then` and `else` of a conditional. A place a schema leaves open, through
 `patternProperties` or an `additionalProperties` schema, allows no key by
-name, so a kept key allowed only that way reads as allowed by neither.
+name, so a kept key allowed only that way reads as allowed by neither. It is
+an approximation of JSON Schema: where `properties` names a key, a
+`patternProperties` that also matches it is not read. Neither pinned schema
+has such a pair at a place this reads.
 """
 
 from __future__ import annotations
 
 import hashlib
+import http.client
 import io
 import json
 import re
@@ -76,7 +81,7 @@ def fetch_url(url: str) -> bytes:
         try:
             with urllib.request.urlopen(url, timeout=60) as response:
                 return bytes(response.read())
-        except OSError:
+        except (OSError, http.client.HTTPException):
             if attempt == ATTEMPTS:
                 raise
             time.sleep(2 * attempt)
@@ -289,7 +294,7 @@ def read_side(registry: Mapping[str, Any], schemas: Mapping[str, Mapping[str, An
             if entry["kind"] == "key" and place in entry["places"]:
                 findings.extend(_kept_finding(entry, place, entry["spelling"] in allowed))
     for entry in kept:
-        if entry["kind"] != "value":
+        if entry["kind"] not in ("value", "default"):
             continue
         for place in entry["places"]:
             allowed_here = any(entry["spelling"] in values_at(schema, place) for schema in schemas.values())

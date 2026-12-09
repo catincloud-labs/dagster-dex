@@ -88,11 +88,14 @@ OPTIONAL = {
     "kept": {"allowed_by_neither": str},
     "ignored": {},
 }
+#: The kinds the read side compares with the schemas, so the only kinds
+#: `allowed_by_neither` can mark.
+MARKABLE = {"key", "value", "default"}
 #: The fixed set of values each field that classifies takes.
 CLASSIFYING = {
     ("pins", "holds"): {"schema", "definition"},
     ("pins", "source"): {"github", "pypi"},
-    ("kept", "kind"): {"key", "value", "test", "input", "form"},
+    ("kept", "kind"): {"key", "value", "default", "test", "input", "form"},
     ("ignored", "kind"): {"key", "input"},
 }
 
@@ -112,6 +115,10 @@ def _entry_errors(section: str, index: int, entry: Any) -> list[str]:
             errors.append(f"{where}.{field} is {value!r}, outside {sorted(CLASSIFYING[(section, field)])}")
     if isinstance(entry.get("places"), list) and not all(isinstance(p, str) for p in entry["places"]):
         errors.append(f"{where}.places holds something other than a string")
+    if entry.get("places") == []:
+        errors.append(f"{where}.places is empty, so nothing would hold the entry")
+    if "allowed_by_neither" in entry and entry.get("kind") not in MARKABLE:
+        errors.append(f"{where} marks a {entry.get('kind')!r} allowed_by_neither, which only a schema comparison reads")
     return errors
 
 
@@ -157,6 +164,11 @@ def _planted(change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
         pytest.param(
             lambda d: d["ignored"].append({"spelling": "columns", "kind": "key", "places": ["$.models[]"], "reason": "x"}),
             "'columns' at $.models[] is listed 2 times", id="a spelling on both lists",
+        ),
+        pytest.param(lambda d: d["kept"][0].update(places=[]), "kept[0].places is empty", id="an entry with no place"),
+        pytest.param(
+            lambda d: next(e for e in d["kept"] if e["kind"] == "test").update(allowed_by_neither="x"),
+            "allowed_by_neither, which only a schema comparison reads", id="a mark on a kind no schema judges",
         ),
     ],
 )
@@ -342,6 +354,12 @@ def _rename_value(mappings: list[Any], key: str, value: str) -> None:
             mapping[key] = f"x_{value}"
 
 
+def _without_default(mappings: list[Any], key: str, value: str) -> None:
+    for mapping in mappings:
+        if isinstance(mapping, dict) and mapping.get(key) == value:
+            del mapping[key]
+
+
 def _rename_form(mappings: list[Any], key: str, form: str) -> None:
     """`ref(` -> `refx(`: a prefix would leave `ref(` inside, which an unanchored search still finds."""
 
@@ -351,7 +369,8 @@ def _rename_form(mappings: list[Any], key: str, form: str) -> None:
 
 
 def _renamed(document: Any, entry: dict[str, Any], place: str) -> Any:
-    """`document` with `entry`'s spelling renamed at `place`, and nowhere else."""
+    """`document` with `entry`'s spelling renamed at `place`, and nowhere else;
+    a `default` is removed instead."""
 
     renamed = copy.deepcopy(document)
     name, kind = entry["spelling"], entry["kind"]
@@ -364,6 +383,9 @@ def _renamed(document: Any, entry: dict[str, Any], place: str) -> Any:
     elif kind == "value":
         parent, key = place.rsplit(".", 1)
         _rename_value(_walk(renamed, parent), key, name)
+    elif kind == "default":
+        parent, key = place.rsplit(".", 1)
+        _without_default(_walk(renamed, parent), key, name)
     elif place.startswith("$"):
         parent, key = place.rsplit(".", 1)
         _rename_form(_walk(renamed, parent), key, name)
@@ -395,9 +417,16 @@ def test_the_parser_reads_each_kept_spelling_where_the_list_says(entry, place):
     # The positive control: the base document holds the spelling there, or
     # renaming it changes nothing and the comparison below proves nothing.
     assert renamed != document, f"the base document holds no {entry['spelling']!r} at {place}"
-    assert _parse(yaml.safe_dump(document), top) != _parse(yaml.safe_dump(renamed), top), (
-        f"the parser reads {entry['spelling']!r} at {place} no differently from a key it does not know"
-    )
+    if entry["kind"] == "default":
+        # A default is not compared, so renaming it shows nothing: the case
+        # removes it, and the parser must read the same as with it written.
+        assert _parse(yaml.safe_dump(document), top) == _parse(yaml.safe_dump(renamed), top), (
+            f"the parser does not assume {entry['spelling']!r} where {place} is not written"
+        )
+    else:
+        assert _parse(yaml.safe_dump(document), top) != _parse(yaml.safe_dump(renamed), top), (
+            f"the parser reads {entry['spelling']!r} at {place} no differently from a key it does not know"
+        )
     assert callable(getattr(declarations, entry["read_by"], None)), f"no function {entry['read_by']!r} in the parser"
 
 
