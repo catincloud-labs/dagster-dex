@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 import dagster_dex
+from dagster_dex import DagsterProject
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -208,8 +209,35 @@ def test_the_entry_point_is_registered_and_names_the_factory_module():
     again against the built wheel in the release workflow. Three checks, none of
     them redundant: this one catches the entry point going missing from an
     install, and it is the only one that runs without dex-core.
+
+    The name is `DagsterProject.format`, read rather than written here (#249,
+    ruling 7.11), so renaming the entry point or the format alone goes red.
     """
 
     names = {e.name: e for e in md.entry_points(group="exmergo_dex_core.projects")}
-    assert "dagster" in names, f"entry point missing: {sorted(names)}"
-    assert names["dagster"].value.startswith("dagster_dex.dex:")
+    assert DagsterProject.format in names, (
+        f"no entry point named {DagsterProject.format!r}, the format's own name "
+        f"(`DagsterProject.format`): {sorted(names)}"
+    )
+    assert names[DagsterProject.format].value.startswith("dagster_dex.dex:")
+
+
+def test_the_readme_pins_the_major_the_package_is_at():
+    """The README's `dagster-dex~=X.Y` names the package's major (#249,
+    ruling 7.12).
+
+    *Pin the major if you depend on it* is advice a reader copies, and a
+    release at the next major with the README still at the old one tells
+    them to pin themselves out of it. Only the major is held: `~=X.Y` admits
+    every later minor of `X`, so the minor is the reader's floor, not a copy.
+    """
+
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    majors = re.findall(r"dagster-dex~=([0-9]+)\.", readme)
+    major = md.version("dagster-dex").split(".")[0]
+
+    assert majors, "README.md names no `dagster-dex~=` pin"
+    assert set(majors) == {major}, (
+        f"README.md pins dagster-dex~={sorted(set(majors))} and the package is "
+        f"at major {major}. Move the README's pin with the major."
+    )
