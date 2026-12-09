@@ -681,6 +681,7 @@ and its red arms are not read here.
 | Read-path driver | None found | none |
 | Write-path driver | Pre-write-tier tree and four mutations | recorded, #25; re-run here |
 | `dagster_dex.conformance`, in `tests/test_conformance.py` | The formats `dagster_dex.planted` ships, each held to the tests it fails; a corrected defect (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
+| The planted-format lists, in `tests/test_conformance.py` | A format on no list, a `Test*` class on no list, `REFUSING` out of step, a table row missing or extra (2026-12-08) | recorded, #272 |
 | The shipped contract from the wheel | The same formats, read per test; each defect corrected, a wheel missing either module, a dropped test, an editable install (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
 | `scripts/check_readme_excerpt.py` | `tests/test_readme_excerpt.py` | standing |
 | The whole loop's impact assertion | The `deps=` edge removed | recorded, `checks.yml` |

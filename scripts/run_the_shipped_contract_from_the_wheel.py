@@ -68,7 +68,10 @@ PASSING = ("TestDagsterProject", "TestEditableDagsterProject")
 #: names the kind of error. Everything else in its class must pass. These are
 #: the sets `PLANTED` (tier 2) and `PLANTED_WRITE` (tier 3) in
 #: `tests/test_conformance.py` hold against the working tree; both go red if a
-#: defect's behaviour moves.
+#: defect's behaviour moves. This is a copy kept on purpose, so the run from the
+#: wheel reads none of the tree's test files. `tests/test_conformance.py` holds
+#: it equal to those two sets, and these lists to `dagster_dex.planted.__all__`
+#: and to the classes `scripts/a_format_outside_the_tree.py` defines.
 REFUSING = {
     "TestSourceBlindProject": {
         "test_gaining_an_external_source_is_visible_as_drift": "AssertionError",

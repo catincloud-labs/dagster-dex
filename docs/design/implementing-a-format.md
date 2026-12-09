@@ -91,8 +91,8 @@ at once. Declining a tier is a complete answer. A tier-1 format still supplies
 its declared keys and joins; one at tier 2 is a
 drift baseline that nothing writes to. Neither is a partial implementation.
 
-**The write tier's vocabulary** is five frozen dataclasses in the same module,
-and each docstring states its contract:
+**The write tier's vocabulary** is the frozen dataclasses in the same module
+that the table below names, and each docstring states its contract:
 
 | Type | What it carries |
 | --- | --- |
@@ -334,8 +334,9 @@ The tier-2 formats go to
 the tier-3 ones go to `dagster_dex.conformance.EditableProjectContract`
 through `an_edit_against_a_changed_target`. `DataTestsBlindProject` and
 `ArgumentsBlindProject` read only dbt's older spelling, and fail the cases the
-contract writes in its current one. The last three rows are the
-write-path defects this package has on record
+contract writes in its current one. `HalfRefusingProject`,
+`CreateBlindProject` and `PrefixMatchingProject` are the write-path defects
+this package has on record
 ([verification.md, *The measurement, and what it was measured against*](verification.md#the-measurement-and-what-it-was-measured-against)).
 
 `tests/test_conformance.py` holds each one, on every run, to exactly the

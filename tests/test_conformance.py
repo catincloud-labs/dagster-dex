@@ -17,12 +17,15 @@ built wheel, outside this tree, in `scripts/run_the_shipped_contract_from_the_wh
 
 from __future__ import annotations
 
+import importlib.util
+import inspect
 import tempfile
 from pathlib import Path
 
 import pytest
 import yaml
 
+import dagster_dex.planted
 from dagster_dex import DagsterProject, ProjectModel
 from dagster_dex.conformance import (
     EditableProjectContract,
@@ -130,7 +133,9 @@ WRITE_CONTRACT_TESTS = _tests_of(EditableProjectContract)
 #: What each planted defect is built to fail, and how: `PLANTED` for tier 2,
 #: `PLANTED_WRITE` for tier 3. Every other test of its tier's contract has to
 #: pass on it. `REFUSING` in `scripts/run_the_shipped_contract_from_the_wheel.py`
-#: holds the same sets, both tiers, against the built wheel.
+#: holds the same sets, both tiers, against the built wheel. The tests at the
+#: end of this file hold both tables to `dagster_dex.planted.__all__`, and
+#: `REFUSING` to both tables.
 PLANTED = {
     SourceBlindProject: {
         "test_gaining_an_external_source_is_visible_as_drift": AssertionError,
@@ -240,3 +245,119 @@ def test_each_planted_write_defect_fails_exactly_the_tests_it_is_built_to_fail(p
     assert set(failures) == set(PLANTED_WRITE[planted])
     for name, kind in PLANTED_WRITE[planted].items():
         assert issubclass(failures[name], kind), (name, failures[name])
+
+
+# --- the lists that name the planted formats, compared with what ships --------
+#
+# #263, under #249's rulings 5.2 and 7.1. The formats `dagster_dex.planted`
+# ships are named by hand in `PLANTED` and `PLANTED_WRITE` above, in the wheel
+# run's lists, and in the table under *Watching it refuse*. Each is held to
+# `dagster_dex.planted.__all__` here, both ways, so a format added to the
+# module and to no list, or a list entry the module no longer ships, is red in
+# the step that runs without the engine.
+
+REPO = Path(__file__).resolve().parent.parent
+WHEEL_RUN = REPO / "scripts" / "run_the_shipped_contract_from_the_wheel.py"
+OUTSIDE_THE_TREE = REPO / "scripts" / "a_format_outside_the_tree.py"
+GUIDE = REPO / "docs" / "design" / "implementing-a-format.md"
+
+
+def _shipped():
+    names = set(dagster_dex.planted.__all__)
+    # The floor: an empty `__all__` would agree with every empty list.
+    assert names, "dagster_dex.planted.__all__ names no format"
+    return names
+
+
+def _loaded(path):
+    """A script loaded by path, since `scripts/` is not a package."""
+
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _wheel_run():
+    return _loaded(WHEEL_RUN)
+
+
+def _collected_classes():
+    """The `Test*` classes pytest collects from the module the wheel run copies.
+
+    Read off the loaded module's namespace rather than its `class` statements,
+    since pytest collects a class bound there by assignment or import as well.
+    """
+
+    module = _loaded(OUTSIDE_THE_TREE)
+    return {
+        name for name, value in vars(module).items()
+        if name.startswith("Test") and inspect.isclass(value)
+    }
+
+
+def _reported(kind):
+    """How a JUnit failure message names an exception of ``kind``."""
+
+    if kind.__module__ == "builtins":
+        return kind.__name__
+    return f"{kind.__module__}.{kind.__qualname__}"
+
+
+def test_the_planted_tables_name_every_format_planted_ships():
+    named = {cls.__name__ for cls in (*PLANTED, *PLANTED_WRITE)}
+
+    assert named == _shipped()
+
+
+def test_the_wheel_runs_lists_name_every_format_and_every_class_it_collects():
+    wheel = _wheel_run()
+    listed = set(wheel.TIER_TWO) | set(wheel.TIER_THREE)
+
+    assert listed == _collected_classes()
+    assert set(wheel.PASSING) <= listed
+    refusing = {name.removeprefix("Test") for name in listed - set(wheel.PASSING)}
+    assert refusing == _shipped()
+
+
+def test_refusing_holds_what_the_planted_tables_hold():
+    """`REFUSING` is a copy kept on purpose, since the wheel run reads none of
+    the tree's test files. Held equal here, each kind of error by the prefix
+    a JUnit failure message reports it under.
+
+    The prefix check is necessary, not sufficient: what raises can be a
+    subclass from another module (`yaml.parser.ParserError` for
+    `yaml.YAMLError`), so a prefix can begin the listed kind's name and still
+    miss the raised one. The wheel run, which reads the raised message, is the
+    authority on the prefix."""
+
+    refusing = _wheel_run().REFUSING
+    planted = {f"Test{cls.__name__}": tests for cls, tests in {**PLANTED, **PLANTED_WRITE}.items()}
+
+    assert {cls: set(tests) for cls, tests in refusing.items()} == {
+        cls: set(tests) for cls, tests in planted.items()
+    }
+    for cls, tests in planted.items():
+        for test, kind in tests.items():
+            prefix = refusing[cls][test]
+            assert prefix and _reported(kind).startswith(prefix), (cls, test, prefix, kind)
+
+
+def test_the_watching_it_refuse_table_names_every_format_planted_ships():
+    text = GUIDE.read_text(encoding="utf-8")
+    section = text.partition("\n### Watching it refuse\n")[2].splitlines()
+    # The table is the first run of `|` lines; it ends at the first line that
+    # is not one. The header and its separator are the run's first two lines.
+    start = next((i for i, line in enumerate(section) if line.startswith("|")), len(section))
+    table = []
+    for line in section[start:]:
+        if not line.startswith("|"):
+            break
+        table.append(line)
+    rows = table[2:]
+    named = {
+        row.split("|")[1].strip().strip("`").removeprefix("dagster_dex.planted.")
+        for row in rows
+    }
+
+    assert named == _shipped()
