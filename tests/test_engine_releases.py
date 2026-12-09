@@ -177,7 +177,7 @@ SCANNED = ("src", "tests", "examples", "scripts")
 #: A `*_FROM` constant at a module's top level, whatever its value, and the rest of its line.
 FROM = re.compile(r"^([A-Z][A-Z0-9_]*_FROM)\s*(?::[^=\n]*)?=(.*)$", re.MULTILINE)
 #: The value a constant must hold: a tuple of integers, then at most a comment.
-VERSION = re.compile(r"\s*\(([0-9,\s]+)\)\s*(?:#.*)?")
+TUPLE_OF_INTEGERS = re.compile(r"\s*\(([0-9,\s]+)\)\s*(?:#.*)?")
 #: The file holding `_DECLINED`.
 UPSTREAM_CONTRACT = "tests/test_upstream_contract.py"
 #: A contract `_DECLINED` declines under a condition, as that file writes one.
@@ -197,7 +197,7 @@ def sources() -> dict[str, str]:
 
 
 def _version(value: str) -> tuple[int, ...] | None:
-    match = VERSION.fullmatch(value)
+    match = TUPLE_OF_INTEGERS.fullmatch(value)
     return tuple(int(part) for part in match.group(1).replace(" ", "").split(",") if part) if match else None
 
 
