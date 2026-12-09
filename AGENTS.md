@@ -409,9 +409,12 @@ so both are now jobs. What each job proves, and how it fails:
 - **`upstream main`** (its own file, `.github/workflows/upstream-main.yml`) runs
   the boundary file and the upstream contract against `exmergo/dex` **`main`**,
   daily, **red-only**: green is reported nowhere, and red opens one issue here
-  labelled `upstream:dex`. It lives outside `checks.yml` so a moving `main` can
+  labelled `upstream:dex`. A failure there to fetch dbt's pinned schemas,
+  which `tests/test_dex_bridge.py` validates each edit against, is not
+  exmergo/dex's, and files under `upstream:dbt` instead (#256's ruling). It
+  lives outside `checks.yml` so a moving `main` can
   never redden a pull request; do not move it in. Its de-duplication key, its
-  fail-closed arm and its two forced reds:
+  fail-closed arm and its forced reds:
   [docs/design/verification.md, *The unreleased head*](docs/design/verification.md#the-unreleased-head-red-only-and-it-files).
   Reproduce the axis at a desk:
 
@@ -420,6 +423,26 @@ so both are now jobs. What each job proves, and how it fails:
     --with pytest==8.4.1 --with sqlglot==30.13.0 --with duckdb \
     --with 'exmergo-dex-core @ git+https://github.com/exmergo/dex@main#subdirectory=packages/dex-core' \
     python -m pytest tests/test_upstream_contract.py tests/test_dex_bridge.py -p no:cacheprovider
+  ```
+
+- **`dbt newest`** (its own file, `.github/workflows/dbt-newest.yml`) runs the
+  dbt checks, which every pull request runs against pinned revisions of dbt's
+  published files, against the **newest** of each, daily, **red-only**, and
+  red opens one issue here labelled `upstream:dbt` (#257; #250, rulings 7.1,
+  7.2 and 8.2). Its own file, so a moving dbt can never redden a pull request
+  and `upstream main` stays about exmergo/dex; do not merge the two. A red is
+  a case the owner rules on its issue, and a pin moves only in the change
+  that applies the ruling (#250, ruling 8.3). Its keys and its forced reds:
+  [docs/design/verification.md, *dbt's newest*](docs/design/verification.md#dbts-newest-red-only-and-it-files).
+  Reproduce the axis at a desk, resolving the newest first:
+
+  ```bash
+  uv run --no-project --with-editable '.[test]' \
+    python scripts/dbt_spelling.py --out dbt-revisions.json
+  DBT_SPELLING_NEWEST=dbt-revisions.json uv run --no-project --with-editable '.[test]' \
+    --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 --with duckdb \
+    python -m pytest tests/test_dbt_spelling.py tests/test_dbt_spelling_writes.py \
+    tests/test_dex_bridge.py -p no:cacheprovider
   ```
 
 **The cross-product is one named cell, not a matrix**: the engine axis runs on

@@ -1,14 +1,34 @@
 #!/usr/bin/env python3
 # Copyright 2026 David Anaya
 # SPDX-License-Identifier: Apache-2.0
-"""Turn a red run against `exmergo/dex` main into ONE issue here, or into nothing.
+"""Turn a red scheduled run into ONE issue per label here, or into nothing.
 
 Run by `.github/workflows/upstream-main.yml` after the two contract files have
-failed against upstream `main`. Never by a green run: green is reported nowhere,
-and this script is not reached.
+failed against upstream `main`, and by `.github/workflows/dbt-newest.yml` after
+the dbt checks have failed against dbt's newest published files (#257). Never
+by a green run: green is reported nowhere, and this script is not reached.
 
     python scripts/file_upstream_red.py --junit junit.xml \\
         --upstream-sha <sha> --run-url <url> [--last-green-sha <sha>] [--dry-run]
+    python scripts/file_upstream_red.py --run dbt-newest --junit junit.xml \\
+        --revisions newest.json --run-url <url> [--dry-run]
+
+**Two labels, each de-duplicated on its own** (#250, ruling 7.5). A red whose
+fix lands in `exmergo/dex` files under `LABEL`; a red against dbt's published
+spelling, which is fixed here under #250's decision 3, files under
+`DBT_LABEL`. Each label's open issues are read back alone, so a red of one
+kind is never absorbed into an issue of the other. Every red of the dbt run
+is the second kind. In the `upstream-main` run, a red that names
+`FetchFailed` or `PinMismatch` from `scripts/dbt_spelling.py` is a failure to
+read dbt's pinned schemas, not exmergo/dex's, and files under `DBT_LABEL` too
+(#256, comment 7562348618); every other red there stays under `LABEL`.
+
+**The dbt run's keys.** A fetch that failed is keyed on the pin it names,
+`fetch::<pin>`, however many tests it stopped. A check that found
+disagreements writes each on its own line opening with `FINDING`, and each
+finding is a key of its own, `<test id>::<finding>`: a second disagreement
+arriving while the first one's issue is open is news, and keyed on the test
+id it would be absorbed. Any other red is keyed as below.
 
 **What the issue is keyed on, and why the test id alone is not enough.** The
 coverage guard in `tests/test_upstream_contract.py`,
@@ -28,13 +48,14 @@ failing testcase, is not "nothing to report" - it is the install or the
 collection breaking before pytest could judge anything, and that is the case a
 red-only job most needs to surface. It is filed under its own key.
 
-**What is de-duplicated against.** Every OPEN issue carrying `upstream:dex`,
-read by the marker lines this script writes into each body. The issue is also
-created with `area:ci`, which is never read back, so a hand-filed red carrying
-`upstream:dex` alone still counts. A closed issue stops
-counting: a red that returns after its issue was closed is news again.
+**What is de-duplicated against.** Every OPEN issue carrying the red's label,
+`upstream:dex` or `upstream:dbt`, read by the marker lines this script writes
+into each body. The issue is also created with `area:ci`, which is never read
+back, so a hand-filed red carrying its label alone still counts. A closed
+issue stops counting: a red that returns after its issue was closed is news
+again.
 
-The `gh` calls live in `main` alone; everything above it is a pure function of
+The `gh` calls live in `main` and `_file` alone; everything else is a pure function of
 its inputs so `tests/test_file_upstream_red.py` can prove the keying, the
 de-duplication and the fail-closed arm without a token.
 """
@@ -49,7 +70,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 #: The repository under test. Named once; the compare and commit links below
@@ -70,6 +91,27 @@ AREA_LABEL = "area:ci"
 #: The first line of every body, then a blank line. Every issue here opens
 #: with a `Feeds:` line; a red against upstream feeds no milestone.
 FEEDS_LINE = "Feeds: none (chore)"
+
+#: The label a red against dbt's published spelling carries, and the label read
+#: back to find those open (#250, ruling 7.5). Its description says the fix
+#: lands here, under #250's decision 3. Like `LABEL`, it must exist in the
+#: repository, or `gh issue create` refuses the issue and the step's log says
+#: so; no step reads the two together, so a change that renames either reads
+#: `gh label list --repo catincloud-labs/dagster-dex` and creates the new one.
+DBT_LABEL = "upstream:dbt"
+
+#: The runs this files for, by the workflow that names them.
+RUNS = ("upstream-main", "dbt-newest")
+
+#: What opens each line a dbt check writes for one finding.
+#: `scripts/dbt_spelling.py` holds the same string as `FINDING`, and
+#: `tests/test_file_upstream_red.py` holds the two equal.
+FINDING = "dbt finding:"
+_FINDING_LINE = re.compile(re.escape(FINDING) + r" (.+?)\s*$", re.MULTILINE)
+
+#: A failure to read one of dbt's published files, as `scripts/dbt_spelling.py`
+#: raises it: either exception's message opens with the pin's name.
+_FETCH = re.compile(r"\b(?:FetchFailed|PinMismatch): pin '([^']+)'.*$", re.MULTILINE)
 
 #: The marker line that carries a key in an issue body. An HTML comment renders
 #: as nothing, so a reader sees prose and `gh issue list --json body` sees keys.
@@ -102,17 +144,27 @@ GhRunner = Callable[[Sequence[str]], str]
 
 @dataclass(frozen=True)
 class Red:
-    """One failing or erroring testcase, or the run itself when there is none."""
+    """One failing or erroring testcase, or the run itself when there is none.
+
+    `pin` names the pin a failed fetch of dbt's files names, and `finding`
+    one finding a dbt check wrote; `classify` sets them.
+    """
 
     test_id: str
     kind: str
     message: str
     text: str
+    pin: str = ""
+    finding: str = ""
 
     @property
     def key(self) -> str:
         """The de-duplication key: the id, plus the news when the id hides it."""
 
+        if self.pin:
+            return f"fetch::{self.pin}"
+        if self.finding:
+            return f"{self.test_id}::{self.finding}"
         name = self.test_id.rsplit("::", 1)[-1]
         bare = name.split("[", 1)[0]
         pattern = _DETAIL.get(bare)
@@ -174,6 +226,30 @@ def _no_results(why: str) -> Red:
     return Red(NO_RESULTS_KEY, "run", why, "")
 
 
+def classify(reds: Sequence[Red], run: str) -> list[Red]:
+    """`reds`, each failed fetch of dbt's files given its pin and, in the dbt
+    run, each check's findings one red apiece."""
+
+    found: list[Red] = []
+    for red in reds:
+        fetch = _FETCH.search(red.message) or _FETCH.search(red.text)
+        findings = _FINDING_LINE.findall(red.message) if run == "dbt-newest" else []
+        if fetch:
+            found.append(replace(red, pin=fetch.group(1), message=fetch.group(0).strip().rstrip('"')))
+        elif findings:
+            found.extend(replace(red, finding=finding) for finding in findings)
+        else:
+            found.append(red)
+    return found
+
+
+def label_of(red: Red, run: str) -> str:
+    """`DBT_LABEL` for every red of the dbt run and a failed fetch of dbt's
+    files in either run; `LABEL` for the rest."""
+
+    return DBT_LABEL if run == "dbt-newest" or red.pin else LABEL
+
+
 def open_issue_keys(issues: Sequence[dict[str, object]]) -> dict[str, int]:
     """Key -> issue number, read from the marker lines in every open body.
 
@@ -191,23 +267,33 @@ def open_issue_keys(issues: Sequence[dict[str, object]]) -> dict[str, int]:
 
 
 def plan(reds: Sequence[Red], open_keys: dict[str, int]) -> Plan:
-    new = tuple(r for r in reds if r.key not in open_keys)
-    tracked = tuple((r, open_keys[r.key]) for r in reds if r.key in open_keys)
+    """The new reds and the tracked ones, each key once: a failed fetch stops
+    every test that reads the file, and is one red."""
+
+    unique = list({r.key: r for r in reversed(reds)}.values())[::-1]
+    new = tuple(r for r in unique if r.key not in open_keys)
+    tracked = tuple((r, open_keys[r.key]) for r in unique if r.key in open_keys)
     return Plan(new, tracked)
 
 
-def title(reds: Sequence[Red], upstream_sha: str) -> str:
+def title(reds: Sequence[Red], upstream_sha: str, label: str = LABEL) -> str:
     """`type(scope): summary`, at most `_TITLE_MAX` characters."""
 
-    where = f"{UPSTREAM}@{upstream_sha[:7]}" if upstream_sha else f"{UPSTREAM}@main"
+    if label == DBT_LABEL:
+        where, scope = "dbt's newest spelling", "dbt"
+    else:
+        where = f"{UPSTREAM}@{upstream_sha[:7]}" if upstream_sha else f"{UPSTREAM}@main"
+        scope = "upstream"
     first = reds[0]
-    if first.kind == "run":
+    if first.pin:
+        summary = f"dbt's published file for the pin {first.pin} could not be read"
+    elif first.kind == "run":
         summary = f"{where} failed before pytest reported a test"
     elif len(reds) == 1:
         summary = f"{where} fails {first.short_name}"
     else:
-        summary = f"{where} fails {len(reds)} tests, first {first.short_name}"
-    full = f"test(upstream): {summary}"
+        summary = f"{where} fails {len(reds)} checks, first {first.short_name}"
+    full = f"test({scope}): {summary}"
     # Cut, never elided: `...` reads as a trailing period to the title rule,
     # and the body carries the whole id anyway.
     return full[:_TITLE_MAX].rstrip(" .")
@@ -247,9 +333,51 @@ def body(the_plan: Plan, upstream_sha: str, last_green_sha: str, run_url: str) -
         "",
         "Whose red this is - a contract moved upstream, or this format leaned on an "
         "unpromised behaviour - is decided per red by the owner, not by this job.",
-        "",
-        "## Failing assertions",
     ]
+    return _sections(lines, the_plan)
+
+
+def dbt_body(the_plan: Plan, run: str, revisions: dict[str, dict[str, str]], upstream_sha: str, run_url: str) -> str:
+    """The body of an issue under `DBT_LABEL`: what failed, at which of
+    dbt's revisions, and the keys."""
+
+    if run == "dbt-newest":
+        what = ("Red-only run of `tests/test_dbt_spelling.py`, `tests/test_dbt_spelling_writes.py` and "
+                "`tests/test_dex_bridge.py` against the newest of dbt's published files. "
+                "Filed by `scripts/file_upstream_red.py`; see #257.")
+        where = _revision_lines(revisions)
+    else:
+        what = ("The red-only run against `exmergo/dex` `main` could not read dbt's pinned schemas, "
+                "which `tests/test_dex_bridge.py` validates each edit against. That is not "
+                "exmergo/dex's red (#256, comment 7562348618). Filed by `scripts/file_upstream_red.py`; see #257.")
+        # A dispatch may read dbt at revisions of its choosing, to force this
+        # red; a scheduled run reads the pins.
+        pins = ["- dbt's revisions: the pins in `registries/dbt-spelling.yml`"]
+        where = [*(_revision_lines(revisions) if revisions else pins), _range_line(upstream_sha, "").split("\n")[0]]
+    lines = [
+        FEEDS_LINE, "", what, "", *where, f"- run: {run_url}", "",
+        "Each red here is a case the owner rules on this issue, on a session's proposal "
+        "(#250, decision 3). A pin moves in the change that applies the ruling, to the "
+        "revision the red was read at (#250, ruling 8.3).",
+    ]
+    return _sections(lines, the_plan)
+
+
+def _revision_lines(revisions: dict[str, dict[str, str]]) -> list[str]:
+    """Each pin's revision read, beside the one it is pinned at."""
+
+    if not revisions:
+        return ["- dbt's revisions: unknown (the run resolved none). Nothing is inferred in their place."]
+    lines = []
+    for name, at in sorted(revisions.items()):
+        read, pinned = at.get("revision", "?"), at.get("pinned", "?")
+        moved = "the pin's own" if read == pinned else f"pinned at `{pinned}`"
+        lines.append(f"- `{name}`: {at.get('repository', '?')} at `{read}`, {moved}")
+    return lines
+
+
+def _sections(lines: list[str], the_plan: Plan) -> str:
+    lines = [*lines, "", "## Failing assertions"]
     for red in the_plan.new:
         lines += _red_section(red)
     if the_plan.tracked:
@@ -263,6 +391,9 @@ def body(the_plan: Plan, upstream_sha: str, last_green_sha: str, run_url: str) -
 def _red_section(red: Red) -> list[str]:
     if red.kind == "run":
         return ["", f"### the run itself ({red.message})", f"<!-- {KEY_MARKER} {red.key} -->"]
+    if red.pin or red.finding:
+        headline = red.message if red.pin else red.finding
+        return ["", f"### `{red.test_id}` ({red.kind})", "", "```text", headline, "```", f"<!-- {KEY_MARKER} {red.key} -->"]
     section = ["", f"### `{red.test_id}` ({red.kind})", "", "```text", _headline(red), "```"]
     if red.text:
         section += ["", "<details><summary>full report</summary>", "", "```text", red.text, "```", "", "</details>"]
@@ -292,8 +423,8 @@ def _gh(argv: Sequence[str]) -> str:
     return result.stdout
 
 
-def create_labels(gh: GhRunner) -> list[str]:
-    """The `--label` values for `gh issue create`: `LABEL`, plus `AREA_LABEL`
+def create_labels(gh: GhRunner, label: str = LABEL) -> list[str]:
+    """The `--label` values for `gh issue create`: `label`, plus `AREA_LABEL`
     when the repository is read to have it.
 
     `gh issue create` refuses a label the repository lacks, and refuses the
@@ -313,51 +444,77 @@ def create_labels(gh: GhRunner) -> list[str]:
         # `[1]`). Each one costs the label, none the issue.
         print(f"::warning::could not read this repository's labels, so the issue is filed "
               f"without {AREA_LABEL}: {exc}", file=sys.stderr)
-        return [LABEL]
+        return [label]
     if AREA_LABEL not in names:
         print(f"::warning::label {AREA_LABEL} does not exist in this repository "
               f"({len(names)} labels read), so the issue is filed without it", file=sys.stderr)
-        return [LABEL]
-    return [LABEL, AREA_LABEL]
+        return [label]
+    return [label, AREA_LABEL]
+
+
+def _revisions(path: Path | None) -> dict[str, dict[str, str]]:
+    """The revisions the dbt run read, or none when it resolved none."""
+
+    if path is None or not path.is_file():
+        return {}
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return {}
+    return found if isinstance(found, dict) else {}
 
 
 def main(argv: Sequence[str] | None = None, gh: GhRunner = _gh) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--junit", required=True, type=Path)
+    parser.add_argument("--run", choices=RUNS, default="upstream-main")
     parser.add_argument("--upstream-sha", default="")
     parser.add_argument("--last-green-sha", default="")
+    parser.add_argument("--revisions", type=Path, help="the dbt run's resolved revisions")
     parser.add_argument("--run-url", required=True)
     parser.add_argument("--dry-run", action="store_true", help="render, file nothing")
     args = parser.parse_args(argv)
 
-    reds = parse_junit(args.junit)
+    reds = classify(parse_junit(args.junit), args.run)
+    for label in (LABEL, DBT_LABEL):
+        mine = [red for red in reds if label_of(red, args.run) == label]
+        if mine:
+            _file(label, mine, args, gh)
+    return 0
+
+
+def _file(label: str, reds: Sequence[Red], args: argparse.Namespace, gh: GhRunner) -> None:
+    """One issue under `label` for what in `reds` is not open under it, or nothing."""
+
     open_issues = json.loads(
-        gh(["issue", "list", "--state", "open", "--label", LABEL, "--limit", "200",
+        gh(["issue", "list", "--state", "open", "--label", label, "--limit", "200",
             "--json", "number,body"])
     )
     the_plan = plan(reds, open_issue_keys(open_issues))
     for red, number in the_plan.tracked:
-        print(f"already tracked: {red.key} -> #{number}", file=sys.stderr)
+        print(f"already tracked under {label}: {red.key} -> #{number}", file=sys.stderr)
     if not the_plan.files_an_issue:
-        print("every red is already open; filing nothing", file=sys.stderr)
-        return 0
+        print(f"every red under {label} is already open; filing nothing", file=sys.stderr)
+        return
 
     # Titled by what is NEW, not by whatever pytest listed first: a tracked red
     # ahead of a new one in the file would otherwise name an issue about the
     # wrong test.
-    issue_title = title(the_plan.new, args.upstream_sha)
-    issue_body = body(the_plan, args.upstream_sha, args.last_green_sha, args.run_url)
+    issue_title = title(the_plan.new, args.upstream_sha, label)
+    if label == DBT_LABEL:
+        issue_body = dbt_body(the_plan, args.run, _revisions(args.revisions), args.upstream_sha, args.run_url)
+    else:
+        issue_body = body(the_plan, args.upstream_sha, args.last_green_sha, args.run_url)
     if args.dry_run:
         print(issue_title)
         print(issue_body)
-        return 0
+        return
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as handle:
         handle.write(issue_body)
         body_path = handle.name
-    label_args = [arg for name in create_labels(gh) for arg in ("--label", name)]
+    label_args = [arg for name in create_labels(gh, label) for arg in ("--label", name)]
     url = gh(["issue", "create", "--title", issue_title, *label_args, "--body-file", body_path])
     print(f"filed: {url.strip()}", file=sys.stderr)
-    return 0
 
 
 if __name__ == "__main__":

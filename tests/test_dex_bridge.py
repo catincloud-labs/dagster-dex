@@ -67,7 +67,8 @@ def _load_script(name: str):
 # `registries/dbt-spelling.yml` pins. A refusal is red with no exemption: none
 # is ruled for an edit, and a red here is put to the owner (#250, ruling 3.2).
 # `tests/test_dbt_spelling_writes.py` holds the other two things written. The
-# schemas are fetched once, at the first write.
+# schemas are fetched once, at the first write, at their pins, or at the newest
+# where `.github/workflows/dbt-newest.yml` says so (#257).
 
 _loader = _load_script("load_registry")
 _dbt_spelling = _load_script("dbt_spelling")
@@ -77,7 +78,7 @@ _dbt_spelling = _load_script("dbt_spelling")
 def _schemas() -> dict:
     registry = _loader.load(_loader.REGISTRIES / "dbt-spelling.yml")
     pins = [pin for pin in registry["pins"] if pin["holds"] == "schema"]
-    return {name: json.loads(text) for name, text in _dbt_spelling.pinned(pins).items()}
+    return {name: json.loads(text) for name, text in _dbt_spelling.published(pins).items()}
 
 
 def _refused(written: list[tuple[str, str]]) -> list[str]:
@@ -111,7 +112,8 @@ def edits_written(monkeypatch):
 
     monkeypatch.setattr(EditableDexProject, "write_edits", recording)
     yield written
-    assert _refused(written) == []
+    refused = _refused(written)
+    assert refused == [], _dbt_spelling.report(refused)
 
 
 MODELS = (

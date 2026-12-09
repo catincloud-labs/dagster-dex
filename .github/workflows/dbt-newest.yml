@@ -1,0 +1,168 @@
+name: dbt newest
+
+# The dbt checks against the NEWEST of dbt's published spelling, on a clock,
+# red-only (#257; #250, rulings 7.1, 7.2 and 8.2).
+#
+# `tests/test_dbt_spelling.py`, `tests/test_dbt_spelling_writes.py` and the
+# write-side check in `tests/test_dex_bridge.py` run on every pull request
+# against PINNED revisions of dbt's files (`registries/dbt-spelling.yml`), so
+# they guard this package's own changes and cannot see dbt move. This job runs
+# the same files against the newest of each input: `dbt-labs/dbt-jsonschema`'s
+# default branch head, dbt-utils' latest release, and dbt-adapters' latest
+# release on PyPI. Green is reported nowhere. Red opens ONE issue per new key
+# set here, labelled `upstream:dbt` and `area:ci`: each red is a case the
+# owner rules on that issue (#250, decision 3), and a pin moves only in the
+# change that applies the ruling (#250, ruling 8.3).
+#
+# WHY A FILE OF ITS OWN, AND NOT A JOB IN `checks.yml` OR `upstream-main.yml`:
+#
+#   - dbt's newest moves; a pull request here must not go red because dbt
+#     changed this morning. Nothing in this file runs on `pull_request`, and
+#     nothing in the rulesets names it (#250, ruling 7.4).
+#   - `checks.yml` grants `issues: read`, and filing needs `write`, declared
+#     here and in `upstream-main.yml` and nowhere else.
+#   - `upstream-main.yml` stays about exmergo/dex alone (#250, ruling 7.2).
+#     The engine here is the tested pin, so a red here is dbt's, never the
+#     engine's.
+#
+# `continue-on-error` is NOT the mechanism, and must not become one. A red must
+# be a red: the filer runs on `if: failure()`, which runs the step and leaves
+# the job red. `continue-on-error: true` would run it and turn the job green.
+#
+# THE NEWEST IS READ UNCHECKED. A pin's file is checked against the sha256
+# recorded beside it; the newest moves, so it has no sha256 to be checked
+# against. The revisions are resolved FIRST, written to a file, and every
+# check reads that file (`DBT_SPELLING_NEWEST`), so the revisions an issue
+# names are the revisions that were read, and both schemas are read at one
+# commit.
+#
+# HOW A FAILURE TO READ dbt's FILES IS TOLD FROM A CHECK'S RED. Three arms,
+# each keyed apart by `scripts/file_upstream_red.py`:
+#
+#   - The resolve step fails (no such ref, no release, a host refusing): no
+#     check ran, no junit exists, and the red is filed under the filer's
+#     fail-closed key, `run::failed-without-a-failing-test`.
+#   - A file cannot be fetched once resolved: `scripts/dbt_spelling.py`
+#     raises `FetchFailed` naming the pin, after its retries, and the filer
+#     keys every test it stopped as one red, `fetch::<pin>`.
+#   - A check finds a disagreement: it writes one `dbt finding:` line per
+#     finding in its assertion, and each finding is a key of its own. Any
+#     other red is keyed on its test id.
+#
+# FORCED REDS, one per arm, each reproducible by dispatch once this file is on
+# the default branch (a dispatch is refused before then):
+#
+#   - fail-closed: `dbt_utils_ref` set to `0.0.0`, a release dbt-utils never
+#     cut. The resolve step refuses it before pytest runs.
+#   - fetch: `jsonschema_ref` set to `da8efc341f3f88af46f0fe1a4f446a746c478733`
+#     (2025-04-16), a commit of dbt-jsonschema older than its
+#     `latest_fusion` schema. Fetching that file is a 404.
+#   - a check's red: `jsonschema_ref` set to
+#     `a9ba3c2e1485895e7240200485d8443040c8dd41` (2025-05-28), the commit that
+#     added `latest_fusion`. Its schemas predate keys this package reads.
+#
+# Measured on a desk before this file merged (#257's pull request), not by a
+# run of this workflow: each of the last two gave the reds its line names.
+
+on:
+  schedule:
+    # Daily, eighteen minutes after `upstream-main.yml`'s slot. The hour is a
+    # request, not a promise: GitHub can delay a schedule event or drop it,
+    # and bounds neither. Green is reported nowhere, so a dropped run reads as
+    # a quiet day. Read when a run actually fired from the runs:
+    #   gh run list --repo catincloud-labs/dagster-dex --workflow dbt-newest.yml --json createdAt,event
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+    inputs:
+      jsonschema_ref:
+        description: "branch, tag or full commit of dbt-labs/dbt-jsonschema (empty: its default branch head)"
+        default: ""
+        type: string
+      dbt_utils_ref:
+        description: "release tag of dbt-labs/dbt-utils (empty: its latest release)"
+        default: ""
+        type: string
+      dbt_adapters_version:
+        description: "release of dbt-adapters on PyPI (empty: its latest)"
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  # `gh issue create`, `gh issue list` and `gh label list`, and `gh api` for
+  # dbt-utils' latest release. Declared in this file and `upstream-main.yml`
+  # only.
+  issues: write
+
+# Two runs of this file at once could both find no open issue and both file.
+# One at a time, and the later one waits rather than being cancelled: a
+# cancelled run is a run that reported nothing.
+concurrency:
+  group: dbt-newest
+  cancel-in-progress: false
+
+jobs:
+  dbt-newest:
+    name: dbt newest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: true
+
+      # Fail closed: a ref that names nothing, a release that is not there,
+      # or an answer with no wheel ends the run here, before any check. An
+      # empty input is no input, and the newest is read in its place.
+      - name: Resolve the newest of dbt's published files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JSONSCHEMA_REF: ${{ inputs.jsonschema_ref }}
+          DBT_UTILS_REF: ${{ inputs.dbt_utils_ref }}
+          DBT_ADAPTERS_VERSION: ${{ inputs.dbt_adapters_version }}
+        run: |
+          uv run --no-project --python 3.13 --with-editable '.[test]' \
+            python scripts/dbt_spelling.py --out "$RUNNER_TEMP/dbt-revisions.json" \
+              --at "dbt-labs/dbt-jsonschema=${JSONSCHEMA_REF}" \
+              --at "dbt-labs/dbt-utils=${DBT_UTILS_REF}" \
+              --at "dbt-adapters=${DBT_ADAPTERS_VERSION}"
+
+      # The engine is the tested pin, the one `suite` runs, so the edits
+      # `write_edits` writes are the ones every pull request validates against
+      # the pins. `--python 3.13` is the cell `engine-ends` names, and moves
+      # with it. `--junitxml` is how the filer learns which check failed and
+      # what it found; `--color=no` keeps the findings it reads plain text.
+      - name: The dbt checks against those revisions
+        env:
+          DBT_SPELLING_NEWEST: ${{ runner.temp }}/dbt-revisions.json
+        run: |
+          uv run --no-project --python 3.13 --with-editable '.[test]' \
+            --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 \
+            --with sqlglot==30.13.0 --with duckdb \
+            python -m pytest tests/test_dbt_spelling.py tests/test_dbt_spelling_writes.py \
+              tests/test_dex_bridge.py -p no:cacheprovider --color=no \
+              -o junit_family=xunit2 --junitxml "$RUNNER_TEMP/junit.xml"
+
+      # The revisions each run read, green or red, for a human reading any run.
+      - name: Record the revisions this run read
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dbt-revisions
+          path: ${{ runner.temp }}/dbt-revisions.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+      # `if: failure()`, not `continue-on-error`. See the preamble.
+      - name: Red opens one issue here, de-duplicated
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 scripts/file_upstream_red.py --run dbt-newest \
+            --junit "$RUNNER_TEMP/junit.xml" \
+            --revisions "$RUNNER_TEMP/dbt-revisions.json" \
+            --run-url "$RUN_URL"

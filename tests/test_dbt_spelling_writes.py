@@ -147,7 +147,7 @@ def test_every_example_and_builder_is_read_and_each_exclusion_names_a_write():
 @pytest.fixture(scope="module")
 def schemas() -> dict[str, Any]:
     pins = [pin for pin in REGISTRY["pins"] if pin["holds"] == "schema"]
-    return {name: json.loads(text) for name, text in dbt_spelling.pinned(pins).items()}
+    return {name: json.loads(text) for name, text in dbt_spelling.published(pins).items()}
 
 
 def _refusals(written: dict[str, str], schemas: dict[str, Any]) -> list[Any]:
@@ -165,11 +165,13 @@ def found(schemas: dict[str, Any]) -> list[Any]:
 
 
 def test_what_this_package_writes_validates_against_both_schemas(found):
-    assert dbt_spelling.unexempted(found, EXEMPT) == []
+    findings = dbt_spelling.unexempted(found, EXEMPT)
+    assert findings == [], dbt_spelling.report(findings)
 
 
 def test_every_exemption_covers_a_refusal_of_what_is_written(found):
-    assert dbt_spelling.unused(found, EXEMPT) == []
+    findings = dbt_spelling.unused(found, EXEMPT)
+    assert findings == [], dbt_spelling.report(findings)
 
 
 # --- Calibration: each arm fires on a planted write ------------------------------

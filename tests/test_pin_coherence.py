@@ -82,18 +82,23 @@ EXPECTED: dict[str, dict[str, int]] = {
     # inheriting one. (`engine-ends`' declared-key checks step installs all
     # three too, with the engine as a matrix expression, which is not a pin.)
     ".github/workflows/checks.yml": {"==": 3},
+    # One: the dbt checks against dbt's newest (#257) run at the tested pin,
+    # so a red there is dbt's and never the engine's.
+    ".github/workflows/dbt-newest.yml": {"==": 1},
     # Three: the suite step, and the two end-to-end steps that drive dex through
     # the built wheel - one for the read path, one for the write path. Each was
     # added after this guard existed and caught on its first run, which is the
     # per-file map earning its keep twice.
     ".github/workflows/publish.yml": {"==": 3},
-    # Five commands plus the "Tested" line in the two-pins section. That line
+    # Six commands plus the "Tested" line in the two-pins section. That line
     # named the version without naming the package until the 1.6.5 bump, which
     # put the one sentence stating the tested version outside this scan. The
     # fourth and fifth commands are the two drivers', in the section on them;
     # the read driver's arrived on 2026-10-30 from CONTRIBUTING.md, which held
-    # five pins in copies of these commands until it linked here instead.
-    "AGENTS.md": {"==": 6, "~=": 1},
+    # five pins in copies of these commands until it linked here instead. The
+    # sixth, `dbt newest`'s reproduction (#257), runs the dbt checks against
+    # dbt's newest at the tested pin.
+    "AGENTS.md": {"==": 7, "~=": 1},
     # Four `==` and one `~=`: three runnable commands, plus the two-pins
     # paragraph, which named both versions without naming the package until
     # 2026-08-15 and so stated the tested version from outside this scan. It

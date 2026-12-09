@@ -2,14 +2,16 @@
 
 - **Status:** living
 - **Describes:** `.github/workflows/checks.yml`, `.github/workflows/publish.yml`,
-  `.github/workflows/upstream-main.yml`, `.github/workflows/pr-hygiene.yml`,
+  `.github/workflows/upstream-main.yml`, `.github/workflows/dbt-newest.yml`,
+  `.github/workflows/pr-hygiene.yml`,
   `tests/conftest.py`, `tests/test_dex_bridge.py`, `tests/test_upstream_contract.py`,
   `tests/test_conformance.py`, `tests/test_write_tier.py`,
   `tests/test_criterion_guard.py`, `tests/test_documented_commands.py`,
   `tests/test_pin_coherence.py`, `tests/test_ascii_only.py`,
   `tests/test_readme_excerpt.py`, `tests/test_design_docs.py`,
   `tests/test_file_upstream_red.py`, `scripts/resolve_engine_range.py`,
-  `scripts/file_upstream_red.py`, `scripts/check_readme_excerpt.py`,
+  `scripts/file_upstream_red.py`, `scripts/dbt_spelling.py`,
+  `scripts/check_readme_excerpt.py`,
   `scripts/drive_dex_against_the_wheel.py`,
   `scripts/drive_the_write_path_against_the_wheel.py`,
   `scripts/run_the_shipped_contract_from_the_wheel.py`,
@@ -21,7 +23,8 @@
   tier-3 planted format touches re-read 2026-11-14 at `f5eeb99`; the sections
   the write contract's derived tests touch re-read 2026-11-16 at `4576ea4`; the
   passages it shared with docstrings re-read and cut to citations 2026-11-24
-  at `8208278`
+  at `8208278`; the sections the daily run against dbt's newest touches
+  written and re-read 2026-12-09 at `b994a0e`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -60,7 +63,12 @@ flowchart LR
 
     subgraph upstream["upstream-main.yml"]
         HEAD["dex-core main: both contract files, red-only"]
-        FILE["file_upstream_red.py: one issue per new red"]
+        FILE["file_upstream_red.py: one issue per label per new red"]
+    end
+
+    subgraph dbtnewest["dbt-newest.yml"]
+        NEWEST["dbt newest: the dbt checks against dbt's newest, red-only"]
+        DFILE["file_upstream_red.py: one upstream:dbt issue per new red"]
     end
 
     HPR["pr-hygiene.yml: verification section, one deploy label"]
@@ -85,6 +93,9 @@ flowchart LR
     CRON --> HEAD
     BYHAND --> HEAD
     HEAD -->|"on failure"| FILE
+    CRON --> NEWEST
+    BYHAND --> NEWEST
+    NEWEST -->|"on failure"| DFILE
 ```
 
 Each edge from a trigger is the event that starts the job, and each edge
@@ -99,13 +110,14 @@ on a dispatch, though both follow `build`.
 | `tests` | `checks.yml` | Every job above it succeeded, read explicitly |
 | `build` | `publish.yml` | The distribution builds, dex reads and writes a project through the built wheel, and the contract the wheel ships refuses the formats built to fail it and passes this one |
 | `dex-core main` | `upstream-main.yml` | The two contract files still pass against the unreleased head of dex-core; says nothing when they do |
+| `dbt newest` | `dbt-newest.yml` | The dbt checks every pull request runs against pinned revisions of dbt's published files still pass against the newest of each; says nothing when they do |
 | `pr-hygiene` | `pr-hygiene.yml` | The pull request says how it was verified and carries one `deploy:` label |
 
 The required checks on `main` are `markdown`, `closing keywords` and `tests`,
 read from the branch rules (the command is in
 [AGENTS.md, *Change workflow*](../../AGENTS.md#change-workflow)). Everything
 else here is advisory: `build` runs on every pull request and blocks nothing,
-and `dex-core main` never runs on one. Why `tests` is an aggregate carrying
+and `dex-core main` and `dbt newest` never run on one. Why `tests` is an aggregate carrying
 that one context, and why its name cannot change, is in
 [AGENTS.md, *What CI runs that these three do not*](../../AGENTS.md#what-ci-runs-that-these-three-do-not).
 
@@ -255,13 +267,17 @@ pull request.
    `Feeds: none (chore)`, quoting the failing assertion and where
    upstream stands against the last green run on `main`: the commit range
    since then, that upstream did not move, or that no green run is on record
-   to name a range from.
+   to name a range from. A red that is a failure to fetch dbt's pinned
+   schemas, which `tests/test_dex_bridge.py` validates each edit against, is
+   not exmergo/dex's: it opens an issue labelled `upstream:dbt` instead, as
+   [dbt's newest](#dbts-newest-red-only-and-it-files) says (#256's ruling).
 
 Green is reported nowhere. The filer runs on `if: failure()`, so the job stays
 red; `continue-on-error` would turn it green.
 
 - **The de-duplication key.** One open issue per key, read back from marker
-  lines in each open issue's body. A key is the test id, except for the
+  lines in the body of each open issue carrying the red's label, so a red is
+  never absorbed into an issue of the other label. A key is the test id, except for the
   coverage guard in `tests/test_upstream_contract.py`, which is one id that goes
   red for every new upstream contract: its key adds the contract names its
   assertion lists, so a second new contract is not absorbed into the first one's
@@ -278,10 +294,67 @@ red; `continue-on-error` would turn it green.
   install-failure arm, filed under its own key), and `upstream_ref` set to
   `v1.4.0` fails collection because the conformance module did not exist yet
   (the test-keyed arm). A dispatch is refused until the workflow file exists on
-  the default branch, measured as an HTTP 404.
+  the default branch, measured as an HTTP 404. A third, for the schema-fetch
+  arm, is owed after #257's pull request merges: `dbt_schemas_ref` set to a
+  commit of dbt-jsonschema older than its `latest_fusion` schema reads dbt
+  there, and that file's fetch is a 404. Measured on a desk, not by a run.
 
 Why it is a separate workflow file, and why `tests/test_pin_coherence.py`
 correctly does not see its git URL, is the preamble of `upstream-main.yml`.
+
+### dbt's newest: red-only, and it files
+
+`tests/test_dbt_spelling.py`, `tests/test_dbt_spelling_writes.py` and the
+write-side check in `tests/test_dex_bridge.py` run on every pull request
+against pinned revisions of dbt's published files, each checked against the
+sha256 beside its pin in `registries/dbt-spelling.yml`. So they guard this
+package's own changes and cannot see dbt move. `.github/workflows/dbt-newest.yml`
+runs the same three files daily and on dispatch, never on a pull request,
+against the newest of each input (#257; #250, rulings 7.1, 7.2 and 8.2).
+
+1. It resolves each pin's newest revision first, as the pin's `newest` field
+   says: `head`, `dbt-labs/dbt-jsonschema`'s default branch head, read once
+   for both schemas; `release`, dbt-utils' latest release on GitHub or
+   dbt-adapters' latest on PyPI. `scripts/dbt_spelling.py` writes them to a
+   file, and anything it cannot resolve fails the run before a check.
+2. It runs the three files at the tested engine pin, with
+   `DBT_SPELLING_NEWEST` naming that file, so every check reads the revisions
+   resolved, unchecked: the newest moves, and has no sha256 to be checked
+   against. The engine is the pin, so a red here is dbt's, never the engine's.
+3. It uploads the revisions as an artifact, green or red.
+4. On failure only, `scripts/file_upstream_red.py --run dbt-newest` opens one
+   issue labelled `upstream:dbt` and `area:ci`, naming each revision read
+   beside its pin. Each red is a case the owner rules on that issue (#250,
+   decision 3), and a pin moves only in the change that applies the ruling
+   (#250, ruling 8.3).
+
+Green is reported nowhere, and the filer runs on `if: failure()`, as above.
+
+- **How a failure to read dbt's files is told from a check's red.** Three
+  keys, each read off the junit. A run that resolved nothing, or reached no
+  test, is the fail-closed key above. A file that cannot be fetched raises
+  `FetchFailed`, naming its pin, after its retries (a file whose sha256 is not
+  its pin's raises `PinMismatch`, in the pinned runs); every test either stops
+  is one red, keyed `fetch::<pin>`, and from the `upstream main` run it files
+  here too. A check that disagrees with dbt writes one `dbt finding:` line per
+  finding, and each finding is a key of its own, so a second disagreement
+  arriving while the first one's issue is open is filed rather than absorbed.
+- **De-duplicated within its label.** Only open `upstream:dbt` issues are
+  read back, so a red here and one from `upstream main` never absorb each
+  other.
+- **Its red arms.** `tests/test_file_upstream_red.py` covers the routing, the
+  three keys and the title rule; `tests/test_dbt_spelling.py` covers
+  `FetchFailed`, the read at the resolved revisions and the resolver, with the
+  network handed in as fakes, and holds the workflows that read unchecked to
+  the two that should. Three forced reds, one per arm, are reproducible by
+  dispatch and measured on a desk before the workflow merged (#257's pull
+  request): `dbt_utils_ref` set to `0.0.0` (fail-closed),
+  `jsonschema_ref` set to `da8efc341f3f88af46f0fe1a4f446a746c478733` (a
+  fetch failure: older than `latest_fusion`), and `jsonschema_ref` set to
+  `a9ba3c2e1485895e7240200485d8443040c8dd41` (the checks' findings). The
+  dispatches themselves are owed after that merge.
+
+Why it is a file of its own is the preamble of `dbt-newest.yml`.
 
 ### When upstream's contract is missing, skipped or grown
 
@@ -677,6 +750,7 @@ and its red arms are not read here.
 | Criterion guard, `tests/conftest.py` | Four arms in `tests/test_criterion_guard.py` | standing |
 | Upstream contract coverage guard | Fired for 1.9.0 and 1.11.0 | recorded, #64 and #86 |
 | `scripts/file_upstream_red.py` | `tests/test_file_upstream_red.py`; two forced reds | standing, and recorded |
+| `dbt newest`, and the schema-fetch arm of `upstream main` | The resolver and `FetchFailed` in `tests/test_dbt_spelling.py`; four forced reds measured on a desk (2026-12-09), their dispatches owed | standing, and recorded, #257 |
 | dex-core's write contracts | The seven mutations above, at both ends of the range | recorded, here |
 | Read-path driver | None found | none |
 | Write-path driver | Pre-write-tier tree and four mutations | recorded, #25; re-run here |
