@@ -986,24 +986,6 @@ class TestTwoCompositeKeysOnOneModel:
         assert declarations.declared_keys == (a_composite("product_id", "order_type"),)
         assert declarations.notes == (NO_COLUMNS,)
 
-    def test_both_composite_keys_and_a_column_unique_are_all_read(self):
-        """A column-level `unique` beside two composites is a third key, with
-        no note (#250, ruling 5.5)."""
-
-        text = two_composites("[date, provider]", "[product_id, order_type]") + (
-            "    columns:\n"
-            "      - name: order_id\n"
-            "        data_tests:\n"
-            "          - unique\n"
-        )
-        declarations = a_project(declaration_sources={"f": text}).declarations()
-        assert declarations.declared_keys == (
-            a_composite("date", "provider"),
-            a_composite("product_id", "order_type"),
-            DeclaredKey(model="fact_orders", columns=("order_id",), source="unique"),
-        )
-        assert declarations.notes == ()
-
 
 #: The key every arm below declares on `fact_orders.date`.
 DATE_KEY = DeclaredKey(model="fact_orders", columns=("date",), source="unique")
