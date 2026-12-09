@@ -93,6 +93,8 @@ re-vendor is a defect at the source, and that test is the first to see it.
 - **Branch off `main`.** Please do not commit to `main` directly.
 - **Conventional commit subjects** - `feat:`, `fix:`, `docs:`, `test:`, `chore:` -
   with a body explaining *why*, not what. The diff already says what.
+- **A change that adds, moves or copies a registry** follows
+  [*Registries*](AGENTS.md#registries) in `AGENTS.md`, and quotes its census.
 - **Enable the commit hook once per clone.** It does not install itself, and
   the command below replaces, or for a global setting overrides, any
   `core.hooksPath` the clone already has. Whether to run it at all is decided
