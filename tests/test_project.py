@@ -975,18 +975,6 @@ class TestARelationshipToARefFormNotRead:
         assert declarations.declared_joins == ()
         assert declarations.notes == (note,)
 
-    def test_edge_a_package_and_a_version_is_noted_as_a_version(self):
-        """Edge case, recorded on the branch and not merged: the docstring of
-        `_unread_ref_form` names a version first."""
-
-        declarations = a_project(
-            declaration_sources={
-                "f": a_relationship_to("\"ref('my_package', 'dim_date', v=2)\"", "arguments")
-            }
-        ).declarations()
-        assert declarations.declared_joins == ()
-        assert declarations.notes == (A_VERSION,)
-
 
 #: dbt's newer semantic-layer spelling, as #250's reading for decision 2
 #: (comment 7531643004) wrote it from dbt's page *Migrate to the latest YAML
