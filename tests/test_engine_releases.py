@@ -15,15 +15,16 @@ file, for #260:
   a constant no entry names is red, and so is an entry naming a constant its
   file does not define, or stating another version. A constant is an
   assignment at the top level of a `.py` file under `src/`, `tests/`,
-  `examples/` or `scripts/` whose name ends in `_FROM` and whose value is a
-  tuple of integers, so one added anywhere there is found without a list;
+  `examples/` or `scripts/` whose name ends in `_FROM`, so one added anywhere
+  there is found without a list. Its value must be a tuple of integers: one
+  written any other way is red, not skipped;
 - **holds the file equal to `_DECLINED`'s conditions** in
   `tests/test_upstream_contract.py`, both ways: each contract declined under a
-  `hasattr(conformance, ...)` condition has an entry naming it, whose minor is
-  the one the comment above those conditions gives for it, and an entry
-  naming a contract that is not declined so is red. That comment gives the
-  minors in the order of the conditions (`~=1.9` for the first, `~=1.11` for
-  the second), and is read in that order.
+  `hasattr(conformance, ...)` condition has exactly one entry naming it, whose
+  minor is the one the comment above those conditions gives for it, and an
+  entry naming a contract that is not declined so is red. That comment is
+  the minors' one home; it gives them in the order of the conditions, and is
+  read in that order.
 
 **It imports none of the files it compares.** It reads them as text, so it runs
 in the step of `checks.yml` that runs without the engine, and in every other
@@ -32,14 +33,14 @@ step that runs `tests/`.
 **What it does not see.** A behaviour stated in prose and gated nowhere, such
 as a sentence in `CHANGELOG.md`, is held by no one but the person who reads
 dex-core's changelog in the change that adds its entry (ruling 5.3). A version
-gate written without a `*_FROM` name, as a bare tuple or a string, is not
-found. `places` is checked to name tracked files, not to say what the entry
+gate written without a `*_FROM` name, such as a bare tuple, is not found. `places` is checked to name tracked files, not to say what the entry
 says.
 """
 
 from __future__ import annotations
 
 import copy
+from collections import Counter
 import importlib.util
 import re
 import sys
@@ -173,8 +174,10 @@ def test_the_shape_check_refuses_a_planted_defect(change, expected):
 
 #: Where a `*_FROM` constant may be defined.
 SCANNED = ("src", "tests", "examples", "scripts")
-#: A `*_FROM` constant at a module's top level, its value a tuple of integers.
-FROM = re.compile(r"^([A-Z][A-Z0-9_]*_FROM)\s*(?::[^=\n]*)?=\s*\(([0-9,\s]+)\)", re.MULTILINE)
+#: A `*_FROM` constant at a module's top level, whatever its value, and the rest of its line.
+FROM = re.compile(r"^([A-Z][A-Z0-9_]*_FROM)\s*(?::[^=\n]*)?=(.*)$", re.MULTILINE)
+#: The value a constant must hold: a tuple of integers, then at most a comment.
+VERSION = re.compile(r"\s*\(([0-9,\s]+)\)\s*(?:#.*)?")
 #: The file holding `_DECLINED`.
 UPSTREAM_CONTRACT = "tests/test_upstream_contract.py"
 #: A contract `_DECLINED` declines under a condition, as that file writes one.
@@ -193,11 +196,16 @@ def sources() -> dict[str, str]:
     }
 
 
-def constants(texts: dict[str, str]) -> dict[tuple[str, str], tuple[int, ...]]:
-    """Every `*_FROM` constant, by its file and name, with its version."""
+def _version(value: str) -> tuple[int, ...] | None:
+    match = VERSION.fullmatch(value)
+    return tuple(int(part) for part in match.group(1).replace(" ", "").split(",") if part) if match else None
+
+
+def constants(texts: dict[str, str]) -> dict[tuple[str, str], tuple[int, ...] | None]:
+    """Every `*_FROM` constant, by its file and name, with its version, or `None` where it is not a tuple of integers."""
 
     return {
-        (path, match.group(1)): tuple(int(part) for part in match.group(2).replace(" ", "").split(",") if part)
+        (path, match.group(1)): _version(match.group(2))
         for path, text in texts.items()
         for match in FROM.finditer(text)
     }
@@ -229,15 +237,16 @@ def constant_errors(data: dict[str, Any], texts: dict[str, str]) -> list[str]:
 
     found = constants(texts)
     named: set[tuple[str, str]] = set()
-    errors = []
+    errors = [f"{name} in {path} is not a tuple of integers" for (path, name), version in sorted(found.items()) if version is None]
     for entry in data["entries"]:
         for item in entry.get("constants", []):
             key = (item["path"], item["name"])
             named.add(key)
+            version = found.get(key, ())
             if key not in found:
                 errors.append(f"{entry['id']} names {item['name']} in {item['path']}, which does not define it")
-            elif not _states(_release(entry), found[key]):
-                errors.append(f"{entry['id']} says {entry['release']}, and {item['name']} in {item['path']} says {found[key]}")
+            elif version is not None and not _states(_release(entry), version):
+                errors.append(f"{entry['id']} says {entry['release']}, and {item['name']} in {item['path']} says {version}")
     errors += [f"{name} in {path} = {version} is named by no entry" for (path, name), version in sorted(found.items()) if (path, name) not in named]
     return errors
 
@@ -250,7 +259,9 @@ def declined_errors(data: dict[str, Any], text: str) -> list[str]:
     if len(names) != len(minors):
         errors.append(f"the comment above _DECLINED's conditions gives {len(minors)} minors for {len(names)} conditional entries")
         minors = []
-    entries = {entry["declined"]: entry for entry in data["entries"] if "declined" in entry}
+    claims = [entry for entry in data["entries"] if "declined" in entry]
+    entries = {entry["declined"]: entry for entry in claims}
+    errors += [f"{name} is named by {count} entries" for name, count in sorted(Counter(e["declined"] for e in claims).items()) if count > 1]
     errors += [f"{name} is declined under a condition and named by no entry" for name in names if name not in entries]
     errors += [f"{entry['id']} names {name}, which _DECLINED does not decline under a condition" for name, entry in entries.items() if name not in names]
     errors += [
@@ -287,6 +298,10 @@ def _swap(texts: dict[str, str], path: str, old: str, new: str) -> dict[str, str
         pytest.param(
             lambda t: _swap(t, "tests/test_dex_bridge.py", "DECLARE_FROM = (1, 10)", "DECLARED_FROM = (1, 10)"),
             "maintain_declare names DECLARE_FROM in tests/test_dex_bridge.py, which does not define it", id="an entry naming no constant",
+        ),
+        pytest.param(
+            lambda t: _swap(t, "tests/test_executor.py", "VALUE_MASKED_FROM = (1, 17, 5)", 'VALUE_MASKED_FROM = "1.17.5"'),
+            "VALUE_MASKED_FROM in tests/test_executor.py is not a tuple of integers", id="a constant that is not a tuple",
         ),
         pytest.param(
             lambda t: _swap(t, "tests/test_dex_bridge.py", "SPLICE_FROM = (1, 10)", "SPLICE_FROM = (1,)"),
@@ -327,3 +342,10 @@ def test_the_declined_comparison_is_red_on_a_planted_defect(plant, expected):
     assert planted != text, "the plant changed nothing"
     errors = declined_errors(REGISTRY, planted)
     assert any(expected in error for error in errors), errors
+
+
+def test_a_contract_declined_by_two_entries_is_red():
+    data = copy.deepcopy(REGISTRY)
+    next(entry for entry in data["entries"] if entry["id"] == "placing_project")["declined"] = "SemanticCatalogContract"
+    errors = declined_errors(data, sources()[UPSTREAM_CONTRACT])
+    assert "SemanticCatalogContract is named by 2 entries" in errors, errors

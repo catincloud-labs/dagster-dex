@@ -83,6 +83,7 @@ entries:
       The transform layer and the semantic layer carry `notes`, which
       `to_transform_layer` and `to_semantic_layer` set from
       `transform_layer_notes` and `semantic_layer_notes`.
+    upstream: ["exmergo/dex#193"]
     places:
       - src/dagster_dex/dex.py
       - AGENTS.md
@@ -162,6 +163,7 @@ entries:
       (`declared_grain_not_unique`), reading the `declared_composite_keys`
       this package supplies. Leg 13 of the whole-loop walk shows it in both
       directions.
+    upstream: ["exmergo/dex#337"]
     places:
       - examples/walk_the_whole_loop.py
       - CHANGELOG.md
@@ -184,7 +186,9 @@ entries:
     says: >-
       Reconcile splices an edit into a declaration rather than reprinting the
       whole document, so a file's comments survive an apply. Below it every
-      comment in the file is lost.
+      comment in the file is lost, and a schema finding with no profiled
+      baseline is advisory, so no plan is stored for it; the same gate in
+      `tests/test_dex_bridge.py` asserts both sides.
     upstream: ["exmergo/dex#429", "exmergo/dex#432"]
     constants:
       - {path: tests/test_dex_bridge.py, name: SPLICE_FROM}
@@ -235,8 +239,10 @@ entries:
       `maintain verify` reads `model_relations` through the project format
       seam for a format that is not dbt, and judges a declared key on this
       one. 1.8.0 to 1.9.1 ship no verify, and 1.9.2 to 1.12.4 suppress its
-      checks on such a format ("maintain verify needs a dbt project"). Below it every declared key is reported not
-      measured, and the engine is not opened.
+      checks on such a format ("maintain verify needs a dbt project"). Below
+      it every declared key is reported not measured, and the engine is not
+      opened.
+    upstream: ["exmergo/dex#479"]
     constants:
       - {path: src/dagster_dex/dex.py, name: VERIFY_JUDGES_FROM}
       - {path: tests/test_dex_bridge.py, name: VERIFY_SEAM_FROM}
