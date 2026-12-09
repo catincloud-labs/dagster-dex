@@ -154,6 +154,8 @@ def _planted(change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
         pytest.param(lambda d: d["entries"][0].update(kind="fixed"), "entries[0].kind is 'fixed', outside", id="a kind outside its set"),
         pytest.param(lambda d: d["entries"][0].update(release="1.6"), "not three numbers", id="a release of two numbers"),
         pytest.param(lambda d: d["entries"][0].update(places=[]), "entries[0].places is empty", id="an entry with no place"),
+        pytest.param(lambda d: d["entries"][0]["places"].append(7), "entries[0].places holds something other than a string", id="a place that is not text"),
+        pytest.param(lambda d: d.update(releases=[]), "top level is not exactly a list under 'entries'", id="a top level beside the entries"),
         pytest.param(lambda d: d["entries"][0]["places"].append("CHANGES.md"), "'CHANGES.md', which is not a file", id="a place not in the tree"),
         pytest.param(
             lambda d: next(e for e in d["entries"] if "constants" in e)["constants"].append({"name": "X_FROM"}),
@@ -285,6 +287,10 @@ def _swap(texts: dict[str, str], path: str, old: str, new: str) -> dict[str, str
         pytest.param(
             lambda t: _swap(t, "tests/test_dex_bridge.py", "DECLARE_FROM = (1, 10)", "DECLARED_FROM = (1, 10)"),
             "maintain_declare names DECLARE_FROM in tests/test_dex_bridge.py, which does not define it", id="an entry naming no constant",
+        ),
+        pytest.param(
+            lambda t: _swap(t, "tests/test_dex_bridge.py", "SPLICE_FROM = (1, 10)", "SPLICE_FROM = (1,)"),
+            "reconcile_splices says 1.10.0, and SPLICE_FROM", id="a constant naming a shorter version",
         ),
     ],
 )
