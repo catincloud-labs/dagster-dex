@@ -25,8 +25,8 @@
   the write contract's derived tests touch re-read 2026-11-16 at `4576ea4`; the
   passages it shared with docstrings re-read and cut to citations 2026-11-24
   at `8208278`; the guard table re-read 2026-12-09 at `61b54f8`; the
-  sections the daily run against dbt's newest touches written and re-read
-  2026-12-09 at `b994a0e`
+  sections the daily run against dbt's newest touches written 2026-12-09 on
+  #278's branch, read against `main` at `b994a0e`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -335,11 +335,16 @@ Green is reported nowhere, and the filer runs on `if: failure()`, as above.
 
 - **How a failure to read dbt's files is told from a check's red.** Three
   keys, each read off the junit. A run that resolved nothing, or reached no
-  test, is the fail-closed key above. A file that cannot be fetched raises
-  `FetchFailed`, naming its pin, after its retries (a file whose sha256 is not
-  its pin's raises `PinMismatch`, in the pinned runs); every test either stops
-  is one red, keyed `fetch::<pin>`, and from the `upstream main` run it files
-  here too. A check that disagrees with dbt writes one `dbt finding:` line per
+  test, is the fail-closed key above. A file that cannot be fetched, or
+  arrives and cannot be read as its pin says (a wheel without its member, a
+  schema that is not JSON), raises `FetchFailed`, naming its pin and the
+  revision, after its retries (a file whose sha256 is not its pin's raises
+  `PinMismatch`, in the pinned runs); every test either stops is one red,
+  keyed `fetch::<pin>@<revision>` (or `mismatch::`), and from the `upstream
+  main` run it files here too. A fetch that failed is raised again, not tried
+  again, in the same process, so a host that hangs costs one pin's retries
+  (about three minutes) per test file that loads the fetcher, within either
+  job's time limit, where a cancelled job would file nothing. A check that disagrees with dbt writes one `dbt finding:` line per
   finding, and each finding is a key of its own, so a second disagreement
   arriving while the first one's issue is open is filed rather than absorbed.
 - **De-duplicated within its label.** Only open `upstream:dbt` issues are

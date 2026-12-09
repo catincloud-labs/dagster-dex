@@ -440,7 +440,7 @@ so both are now jobs. What each job proves, and how it fails:
   uv run --no-project --with-editable '.[test]' \
     python scripts/dbt_spelling.py --out dbt-revisions.json
   DBT_SPELLING_NEWEST=dbt-revisions.json uv run --no-project --with-editable '.[test]' \
-    --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 --with duckdb \
+    --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
     python -m pytest tests/test_dbt_spelling.py tests/test_dbt_spelling_writes.py \
     tests/test_dex_bridge.py -p no:cacheprovider
   ```

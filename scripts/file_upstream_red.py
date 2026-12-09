@@ -23,8 +23,10 @@ is the second kind. In the `upstream-main` run, a red that names
 read dbt's pinned schemas, not exmergo/dex's, and files under `DBT_LABEL` too
 (#256, comment 7562348618); every other red there stays under `LABEL`.
 
-**The dbt run's keys.** A fetch that failed is keyed on the pin it names,
-`fetch::<pin>`, however many tests it stopped. A check that found
+**The dbt run's keys.** A fetch that failed is keyed on the pin and the
+revision it names, `fetch::<pin>@<revision>` (`mismatch::` for a
+`PinMismatch`), however many tests it stopped; the revision keeps an open red
+at one revision from absorbing a red at another. A check that found
 disagreements writes each on its own line opening with `FINDING`, and each
 finding is a key of its own, `<test id>::<finding>`: a second disagreement
 arriving while the first one's issue is open is news, and keyed on the test
@@ -110,8 +112,9 @@ FINDING = "dbt finding:"
 _FINDING_LINE = re.compile(re.escape(FINDING) + r" (.+?)\s*$", re.MULTILINE)
 
 #: A failure to read one of dbt's published files, as `scripts/dbt_spelling.py`
-#: raises it: either exception's message opens with the pin's name.
-_FETCH = re.compile(r"\b(?:FetchFailed|PinMismatch): pin '([^']+)'.*$", re.MULTILINE)
+#: raises it: either exception's message opens with the pin's name, its
+#: repository, its path and the revision read.
+_FETCH = re.compile(r"\b(FetchFailed|PinMismatch): pin '([^']+)': \S+ \S+ at (\S+?)(?::| has).*$", re.MULTILINE)
 
 #: The marker line that carries a key in an issue body. An HTML comment renders
 #: as nothing, so a reader sees prose and `gh issue list --json body` sees keys.
@@ -146,8 +149,9 @@ GhRunner = Callable[[Sequence[str]], str]
 class Red:
     """One failing or erroring testcase, or the run itself when there is none.
 
-    `pin` names the pin a failed fetch of dbt's files names, and `finding`
-    one finding a dbt check wrote; `classify` sets them.
+    `pin` names the pin a failed fetch of dbt's files names, `revision` the
+    revision it was read at and `failure` which exception said so, and
+    `finding` one finding a dbt check wrote; `classify` sets them.
     """
 
     test_id: str
@@ -155,6 +159,8 @@ class Red:
     message: str
     text: str
     pin: str = ""
+    revision: str = ""
+    failure: str = ""
     finding: str = ""
 
     @property
@@ -162,7 +168,8 @@ class Red:
         """The de-duplication key: the id, plus the news when the id hides it."""
 
         if self.pin:
-            return f"fetch::{self.pin}"
+            prefix = "mismatch" if self.failure == "PinMismatch" else "fetch"
+            return f"{prefix}::{self.pin}@{self.revision}"
         if self.finding:
             return f"{self.test_id}::{self.finding}"
         name = self.test_id.rsplit("::", 1)[-1]
@@ -235,7 +242,10 @@ def classify(reds: Sequence[Red], run: str) -> list[Red]:
         fetch = _FETCH.search(red.message)
         findings = _FINDING_LINE.findall(red.message) if run == "dbt-newest" else []
         if fetch:
-            found.append(replace(red, pin=fetch.group(1), message=fetch.group(0).strip().rstrip('"')))
+            found.append(replace(
+                red, failure=fetch.group(1), pin=fetch.group(2), revision=fetch.group(3),
+                message=fetch.group(0).strip().rstrip('"'),
+            ))
         elif findings:
             found.extend(replace(red, finding=finding) for finding in findings)
         else:
@@ -280,19 +290,20 @@ def title(reds: Sequence[Red], upstream_sha: str, label: str = LABEL) -> str:
     """`type(scope): summary`, at most `_TITLE_MAX` characters."""
 
     if label == DBT_LABEL:
-        where, scope = "dbt's newest spelling", "dbt"
+        where, scope, many = "dbt's newest spelling", "dbt", "checks"
     else:
         where = f"{UPSTREAM}@{upstream_sha[:7]}" if upstream_sha else f"{UPSTREAM}@main"
-        scope = "upstream"
+        scope, many = "upstream", "tests"
     first = reds[0]
     if first.pin:
-        summary = f"dbt's published file for the pin {first.pin} could not be read"
+        how = "did not match its pin" if first.failure == "PinMismatch" else "could not be read"
+        summary = f"dbt's published file for the pin {first.pin} {how}"
     elif first.kind == "run":
         summary = f"{where} failed before pytest reported a test"
     elif len(reds) == 1:
         summary = f"{where} fails {first.short_name}"
     else:
-        summary = f"{where} fails {len(reds)} checks, first {first.short_name}"
+        summary = f"{where} fails {len(reds)} {many}, first {first.short_name}"
     full = f"test({scope}): {summary}"
     # Cut, never elided: `...` reads as a trailing period to the title rule,
     # and the body carries the whole id anyway.
@@ -476,11 +487,19 @@ def main(argv: Sequence[str] | None = None, gh: GhRunner = _gh) -> int:
     args = parser.parse_args(argv)
 
     reds = classify(parse_junit(args.junit), args.run)
+    failed = []
     for label in (LABEL, DBT_LABEL):
         mine = [red for red in reds if label_of(red, args.run) == label]
-        if mine:
+        if not mine:
+            continue
+        # Each label on its own: a `gh` call refused for one label must not
+        # cost the other its issue. The run says which failed, and fails.
+        try:
             _file(label, mine, args, gh)
-    return 0
+        except SystemExit as exc:
+            print(f"::error::filing under {label} failed: {exc}", file=sys.stderr)
+            failed.append(label)
+    return 1 if failed else 0
 
 
 def _file(label: str, reds: Sequence[Red], args: argparse.Namespace, gh: GhRunner) -> None:

@@ -20,7 +20,7 @@ name: upstream main
 #     the rulesets names it.
 #   - `checks.yml` grants `issues: read`, for a reason its own comment states,
 #     and a composite cannot raise its own scope. Filing an issue needs `write`,
-#     declared here and nowhere else.
+#     declared here and in `dbt-newest.yml` only.
 #   - `tests/test_pin_coherence.py` counts `exmergo-dex-core==` and `~=` sites
 #     per file. The spec below is a git URL and carries neither operator, so the
 #     guard does not see it - correctly: it is not a pin. It IS a second install
@@ -56,7 +56,7 @@ name: upstream main
 # 7562348618; #257). Its forced red is `dbt_schemas_ref` set to
 # `b5a5d67a6530f1b7cd3cb591c23c1ae381367e4f`, a commit of dbt-jsonschema
 # older than its `latest` schema: the run reads dbt there instead of at the
-# pins, and that file's fetch is a 404, keyed `fetch::latest`. It is a
+# pins, and that file's fetch is a 404, keyed `fetch::latest@b5a5d67...`. It is a
 # different pin from `dbt-newest.yml`'s forced fetch red on purpose, so
 # neither absorbs the other. A scheduled run never sets it.
 
@@ -144,9 +144,10 @@ jobs:
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$sha" > "$RUNNER_TEMP/upstream-sha.txt"
 
-      # A dispatch only: dbt read at the ref it names, written where the next
-      # step reads it (`DBT_SPELLING_NEWEST`). Empty, and on every scheduled
-      # run, this is skipped and the next step reads the pins.
+      # A dispatch only: dbt's schemas, the only pins this run reads, read at
+      # the ref it names and written where the next step reads them
+      # (`DBT_SPELLING_NEWEST`). Empty, and on every scheduled run, this is
+      # skipped and the next step reads the pins.
       - name: Resolve the dbt revisions a dispatch names
         if: inputs.dbt_schemas_ref != ''
         env:
@@ -155,6 +156,7 @@ jobs:
         run: |
           uv run --no-project --python 3.13 --with-editable '.[test]' \
             python scripts/dbt_spelling.py --out "$RUNNER_TEMP/dbt-revisions.json" \
+              --pin latest --pin latest_fusion \
               --at "dbt-labs/dbt-jsonschema=${DBT_SCHEMAS_REF}"
 
       # `--python 3.13` is the same cross-product cell `engine-ends` names, and

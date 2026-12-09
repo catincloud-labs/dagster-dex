@@ -545,13 +545,20 @@ class TestTheDbtRun:
         reds = filer.classify(filer.parse_junit(_write(tmp_path, _findings_case())), "upstream-main")
         assert [r.key for r in reds] == ["tests.test_dbt_spelling::test_read_side"]
 
-    @pytest.mark.parametrize("exception", ["FetchFailed", "PinMismatch"])
-    def test_a_failed_fetch_is_one_key_per_pin_however_many_tests_it_stopped(self, tmp_path, exception):
+    @pytest.mark.parametrize(
+        ("exception", "prefix", "how"),
+        [("FetchFailed", "fetch", "could not be read"), ("PinMismatch", "mismatch", "did not match its pin")],
+    )
+    def test_a_failed_fetch_is_one_key_per_pin_and_revision_however_many_tests_it_stopped(self, tmp_path, exception, prefix, how):
+        """Keyed on the revision too, so an open red at one revision does not
+        absorb a red at another (#278's cold review, finding 7)."""
+
         junit = _write(tmp_path, _fetch_case("test_a", exception), _fetch_case("test_b", exception), _fetch_case("test_c", exception, "latest"))
         reds = filer.classify(filer.parse_junit(junit), "upstream-main")
         the_plan = filer.plan(reds, {})
-        assert [r.key for r in the_plan.new] == ["fetch::latest_fusion", "fetch::latest"]
+        assert [r.key for r in the_plan.new] == [f"{prefix}::latest_fusion@da8efc3", f"{prefix}::latest@da8efc3"]
         assert {filer.label_of(r, "upstream-main") for r in reds} == {"upstream:dbt"}
+        assert filer.title(the_plan.new, "", "upstream:dbt").endswith(f"the pin latest_fusion {how}")
 
     def test_a_fetch_failure_in_upstream_main_files_under_upstream_dbt_and_the_rest_under_upstream_dex(self, tmp_path):
         """#256's ruling: a failed schema fetch there is not exmergo/dex's."""
@@ -565,6 +572,23 @@ class TestTheDbtRun:
         assert set(created) == {"upstream:dex", "upstream:dbt"}
         assert "fetch::latest_fusion" in created["upstream:dbt"] and "fetch::" not in created["upstream:dex"]
         assert "the pins in `registries/dbt-spelling.yml`" in created["upstream:dbt"]
+
+    def test_a_label_whose_filing_fails_costs_the_other_label_nothing(self, tmp_path, capsys):
+        """#278's cold review, finding 9: each label is filed on its own, and
+        the run fails when either did not."""
+
+        junit = _write(tmp_path, _param_case("b"), _fetch_case("test_a"))
+        fake, calls = _by_label({})
+
+        def refusing(argv):
+            if argv[:2] == ["issue", "create"] and "upstream:dex" in argv:
+                raise SystemExit("gh issue create failed (1):\nHTTP 502")
+            return fake(argv)
+
+        rc = filer.main(["--junit", str(junit), "--upstream-sha", SHA_A, "--run-url", "u"], gh=refusing)
+        assert rc == 1
+        assert set(_created(calls)) == {"upstream:dbt"}
+        assert "filing under upstream:dex failed" in capsys.readouterr().err
 
     def test_every_red_of_the_dbt_run_files_under_upstream_dbt_against_that_label_alone(self, tmp_path):
         """An open `upstream:dex` issue holding the same key absorbs nothing

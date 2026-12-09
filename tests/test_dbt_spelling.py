@@ -612,11 +612,41 @@ def _refused_host(url: Any) -> bytes:
     ],
 )
 def test_a_fetch_that_fails_raises_fetch_failed_naming_the_pin(monkeypatch, name, answer):
-    """The name the filer keys a fetch failure on, apart from a check's red."""
+    """The name the filer keys a fetch failure on, apart from a check's red,
+    with the pin and the revision it reads out of the message."""
 
+    monkeypatch.setattr(dbt_spelling, "_FAILED", {})
     monkeypatch.setattr(dbt_spelling, "fetch_url", answer)
-    with pytest.raises(dbt_spelling.FetchFailed, match=rf"^pin '{name}': "):
+    with pytest.raises(dbt_spelling.FetchFailed, match=rf"^pin '{name}': \S+ \S+ at {_pin(name)['revision']}: "):
         dbt_spelling.fetch(_pin(name))
+
+
+def test_a_fetch_that_failed_is_raised_again_and_not_tried_again(monkeypatch):
+    """A hanging host costs one pin's attempts, not those once per test that
+    reads it (#278's cold review, finding 1)."""
+
+    monkeypatch.setattr(dbt_spelling, "_FAILED", {})
+    tried: list[str] = []
+    monkeypatch.setattr(dbt_spelling, "fetch_url", lambda url: tried.append(url) or _refused_host(url))
+    for _ in range(2):
+        with pytest.raises(dbt_spelling.FetchFailed, match="HTTP Error 503"):
+            dbt_spelling.fetch(_pin("latest"))
+    assert len(tried) == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        pytest.param("dbt-adapters", _release("x.whl"), id="an archive without its member"),
+        pytest.param("latest", b"<html>", id="a schema that is not JSON"),
+    ],
+)
+def test_a_file_that_arrives_and_cannot_be_read_raises_fetch_failed(name, data):
+    """#278's cold review, finding 2: dbt moving a member out of its wheel
+    is one red naming the pin, not one per test the fixture stops."""
+
+    with pytest.raises(dbt_spelling.FetchFailed, match=rf"^pin '{name}': "):
+        dbt_spelling.member_text(_pin(name), data)
 
 
 def test_published_reads_each_pin_where_the_newest_file_says_unchecked(monkeypatch, tmp_path):

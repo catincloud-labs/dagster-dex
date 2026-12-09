@@ -42,9 +42,12 @@ name: dbt newest
 #   - The resolve step fails (no such ref, no release, a host refusing): no
 #     check ran, no junit exists, and the red is filed under the filer's
 #     fail-closed key, `run::failed-without-a-failing-test`.
-#   - A file cannot be fetched once resolved: `scripts/dbt_spelling.py`
-#     raises `FetchFailed` naming the pin, after its retries, and the filer
-#     keys every test it stopped as one red, `fetch::<pin>`.
+#   - A file cannot be fetched once resolved, or arrives and cannot be read
+#     as its pin says: `scripts/dbt_spelling.py` raises `FetchFailed` naming
+#     the pin and the revision, after its retries, and does not try that
+#     fetch again in the process, so a hanging host costs minutes, not the
+#     job's limit. The filer keys every test it stopped as one red,
+#     `fetch::<pin>@<revision>`.
 #   - A check finds a disagreement: it writes one `dbt finding:` line per
 #     finding in its assertion, and each finding is a key of its own. Any
 #     other red is keyed on its test id.
@@ -130,8 +133,13 @@ jobs:
 
       # The engine is the tested pin, the one `suite` runs, so the edits
       # `write_edits` writes are the ones every pull request validates against
-      # the pins. `--python 3.13` is the cell `engine-ends` names, and moves
-      # with it. `--junitxml` is how the filer learns which check failed and
+      # the pins. All of `tests/test_dex_bridge.py` runs, though only its
+      # write-side fixture reads dbt, since it cannot be split from the tests
+      # that write: a red there that is not dbt's is red on a pull request at
+      # the same pin too, and its issue here is the same news a day early.
+      # No `duckdb`: the one test that needs it skips below dex-core 1.12.5.
+      # `--python 3.13` is the cell `engine-ends` names, and moves with it.
+      # `--junitxml` is how the filer learns which check failed and
       # what it found; `--color=no` keeps the findings it reads plain text.
       - name: The dbt checks against those revisions
         env:
@@ -139,7 +147,7 @@ jobs:
         run: |
           uv run --no-project --python 3.13 --with-editable '.[test]' \
             --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 \
-            --with sqlglot==30.13.0 --with duckdb \
+            --with sqlglot==30.13.0 \
             python -m pytest tests/test_dbt_spelling.py tests/test_dbt_spelling_writes.py \
               tests/test_dex_bridge.py -p no:cacheprovider --color=no \
               -o junit_family=xunit2 --junitxml "$RUNNER_TEMP/junit.xml"
