@@ -636,11 +636,19 @@ def main() -> int:  # noqa: C901 -- one walk, its legs in the order the README p
                 snapshot["data"]["transform_layer"]["source_count"]
             ),
         )
+        # The two counts this leg means, read by name. The engine's summary is
+        # its own and grows: from 1.17.5 it also carries `declared_model_count`
+        # (#270), and comparing the whole mapping read that addition as a
+        # missing semantic model.
+        semantic_layer = snapshot["data"]["semantic_layer"]
         check(
             "leg 3: and so did the SEMANTIC model and its metric",
-            snapshot["data"]["semantic_layer"]
+            {
+                "semantic_model_count": semantic_layer.get("semantic_model_count"),
+                "metric_count": semantic_layer.get("metric_count"),
+            }
             == {"semantic_model_count": 1, "metric_count": 1},
-            "semantic_layer was {}".format(snapshot["data"]["semantic_layer"]),
+            "semantic_layer was {}".format(semantic_layer),
         )
         if not announce(
             "leg 3 ok          : baseline from cache, {} grains, {} models, "
