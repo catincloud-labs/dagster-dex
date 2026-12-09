@@ -146,7 +146,7 @@ jobs:
           DBT_SPELLING_NEWEST: ${{ runner.temp }}/dbt-revisions.json
         run: |
           uv run --no-project --python 3.13 --with-editable '.[test]' \
-            --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 \
+            --with pytest==8.4.1 --with exmergo-dex-core==1.10.0 \
             --with sqlglot==30.13.0 \
             python -m pytest tests/test_dbt_spelling.py tests/test_dbt_spelling_writes.py \
               tests/test_dex_bridge.py -p no:cacheprovider --color=no \

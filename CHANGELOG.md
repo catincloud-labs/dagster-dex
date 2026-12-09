@@ -17,10 +17,16 @@ major if you depend on the contract.
 
 `dagster_dex.dex` lists `GRAIN_COVERAGE_FROM` in its `__all__`, and the
 suite compares the package's own lists with what they list (#262, under the
-registries epic's decision 5, #249).
+registries epic's decision 5, #249). The `[dex]` extra's engine floor and the
+tested pin move to exmergo-dex-core 1.10.0, the first release in which 1.4.0's
+`data_tests=True` works end to end (#271).
 
 **What it costs to move.** A pin on the major, `dagster-dex~=1.0`, admits
-this release, and nothing 1.4.0 offered is withdrawn. **`from
+this release. **The `[dex]` extra is `~=1.10`, from
+`~=1.8`:** a consumer held on exmergo-dex-core 1.8.x or 1.9.x stays on
+dagster-dex 1.4.x, which is as tested at its release, and one on 1.10.0 or
+later loses nothing. A consumer without the `[dex]` extra sees no difference
+from the floor. Nothing else 1.4.0 offered is withdrawn. **`from
 dagster_dex.dex import *` now also brings in `GRAIN_COVERAGE_FROM`,** the
 first exmergo-dex-core release whose `maintain verify` result carries
 `grain_coverage`, as a version tuple. A module that star-imports
@@ -34,7 +40,11 @@ import bringing it in pins the minor that carries this entry,** since
 none is removed. Making `GRAIN_COVERAGE_FROM` private instead would have
 removed a name importable since 1.2.0, a breaking change, which waits for 2.0
 (#249's pin, item 7). No signature and no behaviour under `src/` changes:
-the rest of the change to `src/dagster_dex/dex.py` is comments.
+the rest of the change to `src/dagster_dex/dex.py` is comments. The engine
+floor moves in this minor by the owner's ruling on #271 (comment
+7567431195), as 0.5.0's and 0.6.0's did in theirs: it moves no name and no
+signature of the seam, and the release that raises it is a minor, not a
+patch.
 
 ### Added
 
@@ -62,6 +72,23 @@ the rest of the change to `src/dagster_dex/dex.py` is comments.
 
 ### Changed
 
+- **The `[dex]` extra is `~=1.10`, from `~=1.8`**
+  (`pyproject.toml`, #271). 1.4.0's conformance builders list a key's tests
+  under `data_tests:` on request (`data_tests=True`), and below
+  exmergo-dex-core 1.10.0 `maintain reconcile` misses a test listed there,
+  so that option worked end to end only from 1.10.0. The tested pin is
+  1.10.0, at every site `tests/test_pin_coherence.py` counts.
+- **The whole-loop example writes `data_tests:`**
+  (`examples/walk_the_whole_loop.py`, #271) in every declaration file it
+  writes. It wrote `tests:`, dbt's older key, while the engine it was tested
+  against missed the current one (#253). Nothing here ships in the wheel.
+- **Three tests stop holding engine behaviour below 1.10.0**
+  (`tests/test_dex_bridge.py`, `tests/test_upstream_contract.py`, #271),
+  since no engine the range admits reaches it: the reprint a reconcile edit
+  made below the splice, the skip where `maintain.declare` did not exist,
+  and the condition on `SemanticCatalogContract`'s decline, which is now
+  unconditional. `registries/engine-releases.yml` says so beside each
+  release. Nothing here ships in the wheel.
 - **The suite runs with `--strict-markers`** (`pyproject.toml`, #262, under
   #249's ruling 5.2), so a marker a test uses and `pyproject.toml` does not
   register is an error rather than a warning. A consumer sees no difference.
