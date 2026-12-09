@@ -115,11 +115,11 @@ def _relationship_target(text: object) -> str | None:
     - **A package or project, ``ref('my_package', 'dim_date')``,** is read
       there as a join to ``my_package``, which is not what dbt means. This
       reads no join while exmergo/dex is asked (#250, ruling 3.5).
-
-    Not ruled: that reader resolves a one-argument ``ref()`` of a model
-    declared with ``versions:`` to the label of the version an unversioned
-    ``ref()`` reads, its ``latest_version``, where this reads the model's
-    name.
+    - **A one-argument ``ref()`` of a model declared with ``versions:`` is a
+      difference kept on purpose too** (#251, comment 7564707894). That
+      reader resolves it to the label of the version an unversioned
+      ``ref()`` reads, its ``latest_version``, as dbt does; this reads the
+      model's name, for the reason ruling 3.4 keeps the versioned form.
     """
 
     if not isinstance(text, str):

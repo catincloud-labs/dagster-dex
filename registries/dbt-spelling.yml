@@ -368,7 +368,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: agg
     kind: key
     places:
@@ -384,7 +384,7 @@ ignored:
     places:
       - $.metrics[]
       - $.models[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: agg_time_dimension
     kind: key
     places:
@@ -404,12 +404,12 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: calculation
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: catalog
     kind: key
     places:
@@ -465,7 +465,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: config
     kind: key
     places:
@@ -482,7 +482,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: constraints
     kind: key
     places:
@@ -494,7 +494,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: conversion_type_params
     kind: key
     places:
@@ -558,7 +558,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: deprecation_date
     kind: key
     places:
@@ -568,7 +568,7 @@ ignored:
     kind: key
     places:
       - $.models[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: description
     kind: key
     places:
@@ -595,7 +595,7 @@ ignored:
     places:
       - $.models[].columns[]
       - $.sources[].tables[].columns[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: docs
     kind: key
     places:
@@ -612,7 +612,7 @@ ignored:
       - $.metrics[]
       - $.models[].columns[]
       - $.sources[].tables[].columns[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: exposures
     kind: key
     places:
@@ -627,7 +627,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: external
     kind: key
     places:
@@ -637,7 +637,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: filter
     kind: key
     places:
@@ -664,7 +664,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: granularity
     kind: key
     places:
@@ -690,7 +690,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: identifier
     kind: key
     places:
@@ -705,12 +705,12 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: input_metrics
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: is_partition
     kind: key
     places:
@@ -720,7 +720,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: label
     kind: key
     places:
@@ -768,7 +768,7 @@ ignored:
     kind: key
     places:
       - $.models[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: name
     kind: key
     places:
@@ -796,7 +796,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: overrides
     kind: key
     places:
@@ -806,17 +806,17 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: percentile_type
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: period_agg
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: policy_tags
     kind: key
     places:
@@ -832,7 +832,7 @@ ignored:
     kind: key
     places:
       - $.models[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: quote
     kind: key
     places:
@@ -865,7 +865,7 @@ ignored:
     kind: key
     places:
       - $.models[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: snapshots
     kind: key
     places:
@@ -949,7 +949,7 @@ ignored:
     kind: key
     places:
       - $.metrics[]
-    reason: "dbt's newer semantic spelling, which this package does not read yet (#251)"
+    reason: "dbt's newer semantic spelling, which this package does not read (#250, ruling 3.6)"
   - spelling: model
     kind: input
     places:
