@@ -174,8 +174,8 @@ entries:
     says: >-
       `SemanticCatalogContract` ships, for the read catalog
       `SemanticCatalogProject.semantic_catalog()` returns. This package builds
-      no catalog, so it declines the contract.
-    declined: SemanticCatalogContract
+      no catalog, so it declines the contract. `_DECLINED` declines it
+      unconditionally since the published floor passed this release (#271).
     places:
       - tests/test_upstream_contract.py
       - docs/design/verification.md
@@ -187,11 +187,10 @@ entries:
       Reconcile splices an edit into a declaration rather than reprinting the
       whole document, so a file's comments survive an apply. Below it every
       comment in the file is lost, and a schema finding with no profiled
-      baseline is advisory, so no plan is stored for it; the same gate in
-      `tests/test_dex_bridge.py` asserts both sides.
+      baseline is advisory, so no plan is stored for it. The published floor
+      is this release since #271, so `tests/test_dex_bridge.py` asserts the
+      splice at every engine it runs at, and the side below it is history.
     upstream: ["exmergo/dex#429", "exmergo/dex#432"]
-    constants:
-      - {path: tests/test_dex_bridge.py, name: SPLICE_FROM}
     places:
       - tests/test_dex_bridge.py
       - CHANGELOG.md
@@ -201,9 +200,8 @@ entries:
     kind: changed
     says: >-
       The module `maintain.declare` arrives. It shares a release with the
-      splice and is a separate fact.
-    constants:
-      - {path: tests/test_dex_bridge.py, name: DECLARE_FROM}
+      splice and is a separate fact. The published floor is this release
+      since #271, so `tests/test_dex_bridge.py` imports it without a gate.
     places:
       - tests/test_dex_bridge.py
 
@@ -213,11 +211,15 @@ entries:
     says: >-
       Reconcile follows a file's or a list's `data_tests:` spelling and
       appends to an existing `data_tests:` list. Below it reconcile misses a
-      test listed there, which is why the whole-loop walk keeps `tests:`
-      while the tested pin is below this release.
+      test listed there, so the conformance builders' `data_tests=True` works
+      end to end only from here. The published floor and the tested pin were
+      raised to this release for it (#271), and the whole-loop walk writes
+      `data_tests:`.
     places:
       - src/dagster_dex/declarations.py
       - examples/walk_the_whole_loop.py
+      - pyproject.toml
+      - AGENTS.md
       - CHANGELOG.md
 
   - id: semantic_catalog_source_contract

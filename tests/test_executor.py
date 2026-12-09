@@ -740,7 +740,7 @@ class TestTheVersionGate:
         assert StandInEngine.opened == 1
 
     def test_the_installed_engine_below_the_floor_reports_every_key_unmeasured(self) -> None:
-        """Unpatched: the floor cell's own engine (1.8.0) is gated."""
+        """Unpatched: the floor cell's own engine, below 1.12.5, is gated."""
 
         if _engine_version() >= VERIFY_SEAM_FROM:
             pytest.skip("the installed engine judges this format; the tests above read it")

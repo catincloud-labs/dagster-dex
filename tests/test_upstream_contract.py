@@ -804,21 +804,8 @@ class TestTheWriteTierOverTheArtifactTransport(TestTheWriteTierAgainstDexCore):
 #: module it describes is worse, because it reads as a second opinion rather
 #: than as a stale copy. => A prose field is not exempt from the rule about two
 #: copies of a claim.
-_DECLINED: dict[str, str] = {}
-
-#: The entries are CONDITIONAL, and the condition is a cost worth stating
-#: rather than hiding. The engine range this suite runs against spans 1.8.x,
-#: which ships neither contract below, and the later minors, which do: an
-#: unconditional entry fails the floor leg's staleness arm below for a contract
-#: that legitimately is not there (mutation-checked at 1.8.0 for each entry:
-#: `if True:` in place of the hasattr fails exactly there). The price is that
-#: for THESE entries the staleness arm cannot fire - if upstream removes a
-#: contract, the entry vanishes with it instead of being flagged - so the arm's
-#: rot detection is suspended exactly here. Collapse each to a plain entry in
-#: `_DECLINED` when the `[dex]` floor reaches the minor that ships it (`~=1.9`
-#: for the first, `~=1.11` for the second), which restores the arm.
-if hasattr(conformance, "SemanticCatalogContract"):
-    _DECLINED["SemanticCatalogContract"] = (
+_DECLINED: dict[str, str] = {
+    "SemanticCatalogContract": (
         "declined as UNBUILT, not as structurally impossible - the distinction "
         "the retracted tier-3 entry above failed to make. This format's "
         "semantics are real: dimensions, measures and metrics reach the tier-2 "
@@ -831,7 +818,22 @@ if hasattr(conformance, "SemanticCatalogContract"):
         "empty catalog reading as a layer with nothing in it is the failure "
         "mode the protocol itself names. Implementing the reduction is "
         "candidate work, not a foreclosed option."
-    )
+    ),
+}
+
+#: The entry below is CONDITIONAL, and the condition is a cost worth stating
+#: rather than hiding. The engine range this suite runs against spans 1.10.x,
+#: which does not ship the contract below, and the later minors, which do: an
+#: unconditional entry fails the floor leg's staleness arm below for a
+#: contract that legitimately is not there (mutation-checked at 1.8.0 when
+#: this was written: `if True:` in place of the hasattr fails exactly there).
+#: The price is that for this entry the staleness arm cannot fire - if
+#: upstream removes the contract, the entry vanishes with it instead of being
+#: flagged - so the arm's rot detection is suspended exactly here. Collapse it
+#: to a plain entry in `_DECLINED` when the `[dex]` floor reaches the minor
+#: that ships it (`~=1.11`), which restores the arm. `SemanticCatalogContract`
+#: above was conditional on the same terms until the floor reached 1.10 (#271),
+#: past 1.9.0, the release that ships it.
 
 #: 1.11.0 lifted the catalog assertions out of `SemanticCatalogContract` into
 #: this base, so that a semantic SOURCE (native Apache Ossie documents in a
