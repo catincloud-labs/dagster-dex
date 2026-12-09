@@ -320,14 +320,14 @@ kept:
       - $.semantic_models[].measures[]
     read_by: _semantic_fields
     reads: the measure's type, which one function reads for dimensions and measures
-    allowed_by_neither: "neither schema allows a measure a `type`; kept, marked, until the owner rules on #255 (comment 7538074513)"
+    allowed_by_neither: "neither schema allows a measure a `type`; kept, marked, by the owner's ruling on #255 (comment 7538696035)"
   - spelling: categorical
     kind: value
     places:
       - $.semantic_models[].measures[].type
     read_by: _semantic_fields
     reads: the one type compared, on a measure
-    allowed_by_neither: "neither schema allows a measure a `type`; kept, marked, until the owner rules on #255 (comment 7538074513)"
+    allowed_by_neither: "neither schema allows a measure a `type`; kept, marked, by the owner's ruling on #255 (comment 7538696035)"
 
 ignored:
   - spelling: accepted_values
