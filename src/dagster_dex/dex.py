@@ -465,10 +465,11 @@ def to_project_definitions(declarations: ProjectDeclarations) -> Any:
     reader reads a column's ``not_null`` test into ``DeclaredKey.not_null``;
     this package's model makes no not-null claim, and reads ``not_null`` as
     nothing. Aligning would add a field to the public model and make a
-    column declaring only ``not_null`` a key, while nothing in exmergo-dex-core
-    reads the value back (read for that ruling at ``v1.19.4``, ``0c87baa9``:
-    both lines there that name ``.not_null`` set it). So ``False`` here says no claim was made, not
-    that the column admits nulls. ``tests/test_kept_differences.py`` holds it.
+    column declaring only ``not_null`` a key, while nothing in
+    exmergo-dex-core reads the value back (read for that ruling at
+    ``v1.19.4``, ``0c87baa9``: both lines there that name ``.not_null`` set
+    it). So ``False`` here says no claim was made, not that the column admits
+    nulls. ``tests/test_kept_differences.py`` holds it.
     """
 
     try:

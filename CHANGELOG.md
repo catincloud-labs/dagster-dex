@@ -109,10 +109,13 @@ major if you depend on the contract.
   no longer fails the run.
 - **A file in dbt's newer semantic-layer spelling read as no semantic model
   and no metric, with no note** (#251, under #250's rulings 2.8 and 3.6).
-  `parse_semantics` now gives one note per such file: "semantic file
-  `<origin>` is written in dbt's newer semantic-layer spelling (...), a form
-  not read yet; this package reads the older one, a top-level
-  `semantic_models:` and a metric's `type_params:`". The parentheses name
+  `parse_semantics` and `parse_declarations` now give one note per such
+  file, since that spelling puts a model's semantics in the file that
+  declares its columns and tests: "semantic file `<origin>` is written in
+  dbt's newer semantic-layer spelling (...), a form not read yet; this
+  package reads the older one, a top-level `semantic_models:` and a
+  metric's `type_params:`", with "declaration" in place of "semantic file"
+  for a declaration file. The parentheses name
   what marked it: a model's `semantic_model:`, a model's `metrics:`, or a
   metric with no `type_params:`, which dbt's `latest` schema requires of
   every metric. What is read does not change: the newer spelling is still

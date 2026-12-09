@@ -147,7 +147,9 @@ since no check here runs dbt. No dbt engine other than dbt-core is claimed.
   ``type``, taken as ``simple`` where none is written, and the ``measure`` under its
   ``type_params``. **dbt's newer semantic spelling is not read yet**: its keys
   on a model and its columns read as nothing, and a metric written in it
-  reads with no measure, with a note naming the spelling
+  reads with no measure. A file written in it, given as declarations or as
+  semantics, gets a note naming the spelling, when a model in it carries a
+  semantic model or metrics or a metric in it has no type parameters
   ([#251](https://github.com/catincloud-labs/dagster-dex/issues/251)).
 
 Every key read, with where in a file it is read, and the keys of the schemas

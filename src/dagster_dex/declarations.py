@@ -255,6 +255,12 @@ def parse_declarations(
 
     ``sources`` is ``{name: file text}``. Returns the three in a fixed order so
     the caller never has to remember which came first.
+
+    A file in dbt's newer semantic-layer spelling gets one note naming it as
+    a form not read yet (#250, ruling 2.8), as :func:`parse_semantics` gives
+    a semantic file: that spelling nests a model's ``semantic_model:`` and
+    ``metrics:`` in the entry that declares its columns and tests, which is
+    read here. Its keys and joins are read as before.
     """
 
     keys: list[DeclaredKey] = []
@@ -269,6 +275,7 @@ def parse_declarations(
             continue
         if not isinstance(document, dict):
             continue
+        notes.extend(_newer_spelling_note("declaration", origin, document))
 
         for entry in document.get("models") or []:
             if not isinstance(entry, dict):
@@ -618,7 +625,9 @@ def parse_semantics(
     read yet (#250, rulings 2.8 and 3.6), from
     :func:`_newer_semantic_spelling`; what it reads otherwise does not
     change, so a model's semantics there read as nothing and a top-level
-    metric written in it reads with no measure.
+    metric written in it reads with no measure. :func:`parse_declarations`
+    gives a declaration file the same note, since the newer spelling puts a
+    model's semantics in the file that declares its columns and tests.
     """
 
     models: list[SemanticModel] = []
@@ -634,7 +643,7 @@ def parse_semantics(
             continue
         if not isinstance(document, dict):
             continue
-        notes.extend(_newer_spelling_note(origin, document))
+        notes.extend(_newer_spelling_note("semantic file", origin, document))
 
         for entry in document.get("semantic_models") or []:
             if not isinstance(entry, dict):
@@ -677,8 +686,10 @@ def parse_semantics(
 
 #: The keys on an entry of a top-level ``models:`` that mark dbt's newer
 #: semantic-layer spelling: the model's semantic model, and its metrics.
-#: Recognised to name the spelling in a note, and never read. Both are on
-#: the ignored list of ``registries/dbt-spelling.yml`` at ``$.models[]``.
+#: Recognised to name the spelling in a note, and never read. They are the
+#: two of that spelling's keys at ``$.models[]`` that declare semantics,
+#: not every one: the ignored list of ``registries/dbt-spelling.yml`` holds
+#: every one, and ``tests/test_project.py`` holds each of these to it.
 _NEWER_SEMANTIC_MODEL_KEYS = ("semantic_model", "metrics")
 
 
@@ -714,15 +725,18 @@ def _newer_semantic_spelling(document: dict[str, Any]) -> list[str]:
     return found
 
 
-def _newer_spelling_note(origin: str, document: dict[str, Any]) -> list[str]:
+def _newer_spelling_note(label: str, origin: str, document: dict[str, Any]) -> list[str]:
     """The one note a file in dbt's newer semantic-layer spelling gets, naming
-    what marked it (:func:`_newer_semantic_spelling`); none for any other."""
+    what marked it (:func:`_newer_semantic_spelling`); none for any other.
+    ``label`` says which kind of file it was given as, in the words the
+    parser's other notes use for it.
+    """
 
     newer = _newer_semantic_spelling(document)
     if not newer:
         return []
     return [
-        f"semantic file {origin!r} is written in dbt's newer semantic-layer "
+        f"{label} {origin!r} is written in dbt's newer semantic-layer "
         f"spelling ({', '.join(newer)}), a form not read yet; this package "
         "reads the older one, a top-level `semantic_models:` and a metric's "
         "`type_params:`"

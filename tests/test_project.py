@@ -9,6 +9,11 @@ negative case can pass while measuring nothing.
 
 from __future__ import annotations
 
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType
+
 import pytest
 
 from dagster_dex import (
@@ -26,12 +31,28 @@ from dagster_dex.conformance import (
     a_single_key_declaration,
     a_source_declaration,
 )
+from dagster_dex.declarations import _NEWER_SEMANTIC_MODEL_KEYS
 from dagster_dex.model import (
     DeclaredJoin,
     DeclaredKey,
     ExternalSource,
     Fingerprint,
 )
+
+def _load_script(name: str) -> ModuleType:
+    """A module of `scripts/`, which is no package, loaded by its path."""
+
+    path = Path(__file__).resolve().parent.parent / "scripts" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+#: The one loader every test reading a registry file uses (#249, ruling 4.2).
+load_registry = _load_script("load_registry")
 
 MODELS = (
     ProjectModel(name="dim_date", layer="silver"),
@@ -1044,6 +1065,27 @@ class TestDbtsNewerSemanticSpelling:
         assert [(m.name, m.measure) for m in declarations.metrics] == [("daily_revenue", None)]
         assert declarations.notes == (newer_spelling_note("a metric with no `type_params:`"),)
 
+    def test_a_declaration_file_in_it_gives_the_note_and_its_key_is_read(self):
+        """The newer spelling nests a model's semantics in the entry that
+        declares its columns and tests, so it arrives as a declaration file
+        too. The cold review of #279 found the note given to a semantic file
+        alone. The key is read as before; the semantics are not."""
+
+        text = NEWER_SEMANTICS.replace(
+            "      - name: date\n",
+            "      - name: date\n        data_tests:\n          - unique\n",
+            1,
+        )
+        declarations = a_project(declaration_sources={"s": text}).declarations()
+        assert declarations.declared_keys == (
+            DeclaredKey(model="mart_revenue", columns=("date",), source="unique"),
+        )
+        assert declarations.notes == (
+            newer_spelling_note("a model's `semantic_model:`, a model's `metrics:`").replace(
+                "semantic file 's'", "declaration 's'", 1
+            ),
+        )
+
     def test_the_older_spelling_gives_no_note(self):
         declarations = a_project(
             semantic_sources={"s": a_semantic_definition()}
@@ -1051,6 +1093,20 @@ class TestDbtsNewerSemanticSpelling:
         assert [m.name for m in declarations.semantic_models] == ["mart_revenue"]
         assert [m.name for m in declarations.metrics] == ["daily_revenue"]
         assert declarations.notes == ()
+
+    def test_each_key_that_marks_it_is_on_the_ignored_list(self):
+        """`_NEWER_SEMANTIC_MODEL_KEYS` states a fact the ignored list of
+        `registries/dbt-spelling.yml` also states: those keys, at
+        `$.models[]`, are dbt's and are not read. Held one way, since the
+        constant names the keys that mark the spelling and the list every key
+        left unread (#249's *Copies*; the cold review of #279)."""
+
+        ignored = {
+            entry["spelling"]
+            for entry in load_registry.load(load_registry.REGISTRIES / "dbt-spelling.yml")["ignored"]
+            if "$.models[]" in entry["places"]
+        }
+        assert set(_NEWER_SEMANTIC_MODEL_KEYS) <= ignored, set(_NEWER_SEMANTIC_MODEL_KEYS) - ignored
 
 
 def two_composites(first: str, second: str, form: str = "beside") -> str:
