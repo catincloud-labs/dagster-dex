@@ -60,7 +60,7 @@ flowchart LR
     end
 
     subgraph publish["publish.yml"]
-        BUILD["build: control, boundary, wheel, both drivers, the shipped contract"]
+        BUILD["build: signers, control, boundary, wheel, both drivers, the shipped contract"]
         REL["publish: only after the tag gate and a reviewer"]
         REH["rehearse: TestPyPI"]
     end
@@ -112,7 +112,7 @@ on a dispatch, though both follow `build`.
 | `engine range`, then `dex-core <version>` | `checks.yml` | The boundary and dex-core's own contract pass at both ends of the published `[dex]` range, and real Dagster runs the declared-key checks at each end |
 | `suite` | `checks.yml` | The demonstrated pin; the `py.typed` claim, type-checked against the 3.10 floor; the reduction and the scheduled-artifact sketch against real Dagster objects; the whole loop against a real warehouse; the README's quote of that run |
 | `tests` | `checks.yml` | Every job above it succeeded, read explicitly |
-| `build` | `publish.yml` | The distribution builds, dex reads and writes a project through the built wheel, and the contract the wheel ships refuses the formats built to fail it and passes this one |
+| `build` | `publish.yml` | Every key in `.github/allowed_signers` is a signing key GitHub lists for the account `.github/CODEOWNERS` names, the distribution builds, dex reads and writes a project through the built wheel, and the contract the wheel ships refuses the formats built to fail it and passes this one |
 | `dex-core main` | `upstream-main.yml` | The two contract files still pass against the unreleased head of dex-core; says nothing when they do |
 | `dbt newest` | `dbt-newest.yml` | The dbt checks every pull request runs against pinned revisions of dbt's published files still pass against the newest of each; says nothing when they do |
 | `pr-hygiene` | `pr-hygiene.yml` | The pull request says how it was verified and carries one `deploy:` label |
@@ -756,7 +756,8 @@ mutation measured once and written down where named; none means none is on
 record. The table covers what runs before a merge. The release path in
 `publish.yml` (the tag-signature step, the version-match gate, the provenance
 read-back, and the wheel-content step that `build` also runs) is left out,
-and its red arms are not read here.
+and its red arms are not read here. The signer check in `build` is not left
+out: it needs no tag and runs on every pull request.
 
 | Guard | Red arm | Kind |
 | --- | --- | --- |

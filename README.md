@@ -518,7 +518,9 @@ git -c gpg.ssh.allowedSignersFile=.github/allowed_signers tag -v vX.Y.Z
   signed under another name still verifies wherever it is moved. `object` is
   the commit the release was built from, the same commit its PyPI attestation
   names.
-- **The release workflow runs the same checks first.** Its `build` job
-  verifies the tag, and the name inside it, before it runs a test or builds
-  anything, and a tag that fails stops the release before anything is
-  uploaded.
+- **The release workflow runs the same checks first.** Its `build` job checks
+  that every key in the file is a signing key GitHub lists for the account,
+  then verifies the tag and the name inside it, before it runs a test or
+  builds anything, and a release that fails either stops before anything is
+  uploaded. The workflow comes from the tagged commit, as the file does, so
+  it does not stand in for your own check of the key.

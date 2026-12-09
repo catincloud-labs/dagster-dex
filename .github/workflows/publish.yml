@@ -118,6 +118,95 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # EVERY KEY THE TAG CHECK BELOW TRUSTS IS ONE GITHUB LISTS AS A SIGNING
+      # KEY OF THE MAINTAINER'S ACCOUNT (#266). README.md, "Verifying a
+      # release", asks a reader to make this check before trusting the file;
+      # this makes the release make it too. It needs no tag, so it runs on
+      # every run of `build`, and a pull request that adds a key the account
+      # does not list goes red before it merges, not at the next release.
+      #
+      # THE ACCOUNT is the one owner of `*` in `.github/CODEOWNERS`, read
+      # rather than written here, so the name has one home. Anything else on
+      # that line (no `*` line, two of them, two owners, a team) is refused.
+      #
+      # A LINE OF THE FILE is read as ssh-keygen(1) lays it out: principals,
+      # then options if any (`namespaces=`, `valid-before=`), then the key
+      # type, then the key. The key is the first field after the principals
+      # that starts `ssh-`, `ecdsa-` or `sk-`, with the field after it; a line
+      # with neither is refused. Type and key are compared, as one string,
+      # with the first two fields of each `key` GitHub returns. Principals,
+      # options and comments are not compared, so a RETIRED key, which keeps
+      # its line with `valid-before`, still has to be registered, as the
+      # file's header already requires. One direction only: the account may
+      # list keys the file does not name.
+      #
+      # THE READ uses the workflow's own token, which `contents: read` already
+      # gives every job here; the endpoint is public and needs no scope. An
+      # unauthenticated read is limited per runner address, and a hosted
+      # runner's address is shared, so it could stop a release for someone
+      # else's traffic. It fails closed when the API cannot be read, answers
+      # with an error (a rate limit included), or lists no key, and when the
+      # file holds no key: an empty answer is also what a blind read returns.
+      #
+      # WHAT IT DOES NOT PROVE, the same as the step below: this step comes
+      # from the tagged tree, so whoever can cut a `v*` tag could edit it too.
+      # The stranger's anchor is still the account's key on GitHub, checked by
+      # the stranger.
+      - name: Every key in .github/allowed_signers is a signing key GitHub lists for the account
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SIGNERS=.github/allowed_signers
+          STARS=$(awk '$1 == "*"' .github/CODEOWNERS)
+          read -r -a OWNERS <<< "$(printf '%s\n' "${STARS}" | awk '{ $1 = ""; print }')"
+          if [ "$(printf '%s\n' "${STARS}" | grep -c .)" != 1 ] || [ "${#OWNERS[@]}" != 1 ]; then
+            echo "::error file=.github/CODEOWNERS::Expected one '*' line naming one owner, the maintainer's account, and read: ${STARS:-nothing}"
+            exit 1
+          fi
+          ACCOUNT="${OWNERS[0]#@}"
+          case "${ACCOUNT}" in
+            "" | */* | *[!A-Za-z0-9-]*)
+              echo "::error file=.github/CODEOWNERS::The owner of '*' is '${OWNERS[0]}', which is not a user account."
+              exit 1 ;;
+          esac
+          if ! LISTED=$(gh api --paginate "users/${ACCOUNT}/ssh_signing_keys?per_page=100" \
+              --jq '.[].key' 2> "${RUNNER_TEMP}/api-error.txt"); then
+            echo "::error::Could not read the signing keys GitHub lists for ${ACCOUNT}: $(head -c 400 "${RUNNER_TEMP}/api-error.txt"). Nothing is trusted on an unread answer; re-run once the API answers."
+            exit 1
+          fi
+          LISTED=$(printf '%s\n' "${LISTED}" | awk 'NF >= 2 { print $1 " " $2 }')
+          if [ -z "${LISTED}" ]; then
+            echo "::error::GitHub lists no signing key for ${ACCOUNT}, so no key in ${SIGNERS} can be one of them."
+            exit 1
+          fi
+          FOUND=$(awk '
+            /^[[:space:]]*(#|$)/ { next }
+            {
+              for (i = 2; i < NF; i++) {
+                if ($i ~ /^(ssh-|ecdsa-|sk-)/) { print NR "\t" $i " " $(i + 1); next }
+              }
+              print NR "\t"
+            }' "${SIGNERS}")
+          if [ -z "${FOUND}" ]; then
+            echo "::error file=${SIGNERS}::The file holds no key, so there is nothing to compare and nothing a tag could verify against."
+            exit 1
+          fi
+          echo "${ACCOUNT}: $(printf '%s\n' "${LISTED}" | grep -c .) signing key(s) listed; ${SIGNERS}: $(printf '%s\n' "${FOUND}" | grep -c .) key line(s)."
+          STATUS=0
+          while IFS=$'\t' read -r LINE KEY; do
+            if [ -z "${KEY}" ]; then
+              echo "::error file=${SIGNERS},line=${LINE}::No key type and key on this line."
+              STATUS=1
+            elif grep -qxF -- "${KEY}" <<< "${LISTED}"; then
+              echo "line ${LINE}: listed for ${ACCOUNT}: ${KEY}"
+            else
+              echo "::error file=${SIGNERS},line=${LINE}::${KEY} is not a signing key GitHub lists for ${ACCOUNT}. A key that is the maintainer's is registered on the account as a signing key; one that is not does not belong in this file."
+              STATUS=1
+            fi
+          done <<< "${FOUND}"
+          exit "${STATUS}"
+
       # A RELEASE TAG IS SIGNED BY THE OWNER, AND THIS REFUSES ONE THAT IS NOT
       # (#112). The PyPI attestation names `publish.yml` at the tag; the tag
       # itself was vouched for only by an organisation ruleset a stranger cannot
@@ -127,8 +216,9 @@ jobs:
       # whose own name is not this ref's. That last one is a signature made
       # for some other tag and moved here, and `verify-tag` passes it: the
       # signature covers the name written INSIDE the tag object, which nothing
-      # compares with the ref unless something here does. It is the first step
-      # after checkout so it fails in seconds, and it sits in `build` so it
+      # compares with the ref unless something here does. It follows only
+      # checkout and the signer check above, so it fails in seconds, before a
+      # test or a build, and it sits in `build` so it
       # stops the run before the version match gate and before the `pypi`
       # reviewer is ever asked.
       #
