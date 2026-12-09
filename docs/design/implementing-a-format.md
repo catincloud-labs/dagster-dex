@@ -259,12 +259,16 @@ groups:
 ### What is promised to stay put
 
 What of the contract is public surface, and what renaming it costs, is in
-the module docstring; the six formats `dagster_dex.planted` ships, and the
+the module docstring; the formats `dagster_dex.planted` ships, and the
 tests each one fails, are covered in the `src/dagster_dex/planted.py` module
 docstring. One builder default, `a_join_declaration`'s, is held too, and why
 is in the
 `dagster_dex.conformance.ProjectSourceContract.test_a_join_keeps_the_two_sides_apart_when_they_are_named_differently`
-docstring. The seam has followed semantic versioning since 1.0.0
+docstring. So is the spelling every builder's default writes, dbt's older
+one: `tests:`, with a test's inputs beside its name. dbt's current spelling,
+`data_tests:` and a test's inputs under `arguments:`, is written by the
+builders' keyword arguments `data_tests` and `arguments`, and the contract's
+cases for it use them. The seam has followed semantic versioning since 1.0.0
 ([README, *Status*](../../README.md#status)), so pin the major.
 
 ### A worked example
@@ -306,7 +310,7 @@ uv run --no-project --with-editable . --with pytest==8.4.1 \
 
 The contract is shown refusing, not only passing
 ([AGENTS.md, *Verification method*](../../AGENTS.md#verification-method)):
-`src/dagster_dex/planted.py` ships six deliberately defective formats beside
+`src/dagster_dex/planted.py` ships deliberately defective formats beside
 it. Why they ship, and how to wire one, is in that module's docstring. Each
 class's docstring names its one defect and the contract tests it fails:
 
@@ -314,15 +318,19 @@ class's docstring names its one defect and the contract tests it fails:
 | --- | --- |
 | `dagster_dex.planted.SourceBlindProject` | `DagsterProject`, tier 2 |
 | `dagster_dex.planted.RaisingProject` | `DagsterProject`, tier 2 |
+| `dagster_dex.planted.DataTestsBlindProject` | `DagsterProject`, tier 2 |
+| `dagster_dex.planted.ArgumentsBlindProject` | `DagsterProject`, tier 2 |
 | `dagster_dex.planted.ConfirmBlindProject` | `EditableDagsterProject`, tier 3 |
 | `dagster_dex.planted.HalfRefusingProject` | `EditableDagsterProject`, tier 3 |
 | `dagster_dex.planted.CreateBlindProject` | `EditableDagsterProject`, tier 3 |
 | `dagster_dex.planted.PrefixMatchingProject` | `EditableDagsterProject`, tier 3 |
 
-The two tier-2 formats go to
+The tier-2 formats go to
 `dagster_dex.conformance.FingerprintedProjectContract` through `make_project`;
-the four tier-3 ones go to `dagster_dex.conformance.EditableProjectContract`
-through `an_edit_against_a_changed_target`. The last three rows are the
+the tier-3 ones go to `dagster_dex.conformance.EditableProjectContract`
+through `an_edit_against_a_changed_target`. `DataTestsBlindProject` and
+`ArgumentsBlindProject` read only dbt's older spelling, and fail the cases the
+contract writes in its current one. The last three rows are the
 write-path defects this package has on record
 ([verification.md, *The measurement, and what it was measured against*](verification.md#the-measurement-and-what-it-was-measured-against)).
 

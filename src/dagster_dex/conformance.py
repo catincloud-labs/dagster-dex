@@ -91,15 +91,23 @@ __all__ = [
 # --- fixture builders -------------------------------------------------------
 
 
-def a_single_key_declaration(model: str = "dim_date", column: str = "date") -> str:
-    """A model whose grain is one column."""
+def a_single_key_declaration(
+    model: str = "dim_date", column: str = "date", *, data_tests: bool = False
+) -> str:
+    """A model whose grain is one column.
+
+    ``data_tests`` lists the tests under ``data_tests:``, dbt's current key,
+    where the default lists them under ``tests:``, its older alias. It is
+    keyword only, and the default writes what this builder always wrote, so a
+    suite built on the default does not change meaning underneath its author.
+    """
 
     return (
         "models:\n"
         f"  - name: {model}\n"
         "    columns:\n"
         f"      - name: {column}\n"
-        "        tests:\n"
+        f"        {_tests_key(data_tests)}:\n"
         "          - unique\n"
         "          - not_null\n"
     )
@@ -108,22 +116,30 @@ def a_single_key_declaration(model: str = "dim_date", column: str = "date") -> s
 def a_composite_key_declaration(
     model: str = "fact_orders",
     columns: tuple[str, ...] = ("date", "provider", "product_id", "order_type"),
+    *,
+    data_tests: bool = False,
+    arguments: bool = False,
 ) -> str:
     """A model whose grain needs more than one column.
 
     The default is four columns rather than two on purpose: a format that
     handles pairs by special-casing them passes a two-column test and fails
     this one.
+
+    ``data_tests`` lists the test under ``data_tests:`` rather than ``tests:``,
+    as it does for :func:`a_single_key_declaration`. ``arguments`` writes the
+    test's input, ``combination_of_columns``, under ``arguments:``, the form
+    dbt asks for, rather than beside the test's name. Both are keyword only,
+    and the defaults write what this builder always wrote.
     """
 
-    listed = "\n".join(f"            - {c}" for c in columns)
+    inputs = ["combination_of_columns:", *(f"  - {c}" for c in columns)]
     return (
         "models:\n"
         f"  - name: {model}\n"
-        "    tests:\n"
+        f"    {_tests_key(data_tests)}:\n"
         "      - unique_combination_of_columns:\n"
-        "          combination_of_columns:\n"
-        f"{listed}\n"
+        f"{_test_inputs(inputs, 10, arguments=arguments)}"
     )
 
 
@@ -132,19 +148,44 @@ def a_join_declaration(
     from_column: str = "date",
     to_model: str = "dim_date",
     to_column: str = "date",
+    *,
+    data_tests: bool = False,
+    arguments: bool = False,
 ) -> str:
-    """A declared relationship between two models."""
+    """A declared relationship between two models.
 
+    ``data_tests`` and ``arguments`` write dbt's current spelling, as they do
+    for :func:`a_composite_key_declaration`: the test under ``data_tests:``,
+    and its inputs, ``to`` and ``field``, under ``arguments:``. Both are
+    keyword only, and the defaults write what this builder always wrote.
+    """
+
+    inputs = [f"to: ref('{to_model}')", f"field: {to_column}"]
     return (
         "models:\n"
         f"  - name: {from_model}\n"
         "    columns:\n"
         f"      - name: {from_column}\n"
-        "        tests:\n"
+        f"        {_tests_key(data_tests)}:\n"
         "          - relationships:\n"
-        f"              to: ref('{to_model}')\n"
-        f"              field: {to_column}\n"
+        f"{_test_inputs(inputs, 14, arguments=arguments)}"
     )
+
+
+def _tests_key(data_tests: bool) -> str:
+    """The key a builder lists its tests under: dbt's current ``data_tests``,
+    or ``tests``, the older alias each builder's default writes."""
+
+    return "data_tests" if data_tests else "tests"
+
+
+def _test_inputs(lines: list[str], indent: int, *, arguments: bool) -> str:
+    """A test's inputs, a line each at ``indent``: beside the test's name, or
+    one level down under ``arguments:``."""
+
+    if arguments:
+        lines = ["arguments:", *(f"  {line}" for line in lines)]
+    return "".join(f"{' ' * indent}{line}\n" for line in lines)
 
 
 def a_semantic_definition(model: str = "mart_revenue") -> str:
@@ -400,6 +441,55 @@ class ProjectSourceContract:
         assert join.from_columns == ("product_url",)
         assert join.to_columns == ("canonical_url",)
         assert join.from_columns != join.to_columns
+
+    # -- dbt's current spelling ------------------------------------------------
+    #
+    # The builders' defaults write dbt's older spelling, `tests:` with a test's
+    # inputs beside its name, and stay that way so a suite built on them does
+    # not change meaning. dbt's current spelling lists tests under
+    # `data_tests:` and a test's inputs under `arguments:`, and a format that
+    # reads only the older one reads a project written the current way as
+    # declaring nothing. Each case below writes one of the two, and the older
+    # spelling for the other, so a format missing one fails only its own case.
+
+    def test_a_key_listed_under_data_tests_is_read(self) -> None:
+        """``data_tests:`` is dbt's current key for an entry's tests, and
+        ``tests:`` its older alias. A format reading ``tests:`` alone reads a
+        key declared the current way as no key, with nothing to say so."""
+
+        declarations = self.make_project(
+            {"dim_date": a_single_key_declaration(data_tests=True)}, {}, {}
+        ).declarations()
+        keys = [k for k in declarations.declared_keys if k.model == "dim_date"]
+        assert [k.columns for k in keys] == [("date",)]
+
+    def test_a_composite_key_listed_under_data_tests_is_read(self) -> None:
+        declarations = self.make_project(
+            {"fact": a_composite_key_declaration(data_tests=True)}, {}, {}
+        ).declarations()
+        keys = [k for k in declarations.declared_keys if k.model == "fact_orders"]
+        assert [k.columns for k in keys] == [("date", "provider", "product_id", "order_type")]
+
+    def test_a_composite_key_with_its_columns_under_arguments_is_read(self) -> None:
+        """dbt asks for a test's inputs under ``arguments:``, the form
+        dbt-utils documents for ``unique_combination_of_columns``. A format
+        reading the inputs beside the test's name alone finds no columns
+        there, and reads the key as none."""
+
+        declarations = self.make_project(
+            {"fact": a_composite_key_declaration(arguments=True)}, {}, {}
+        ).declarations()
+        keys = [k for k in declarations.declared_keys if k.model == "fact_orders"]
+        assert [k.columns for k in keys] == [("date", "provider", "product_id", "order_type")]
+
+    def test_a_join_with_its_inputs_under_arguments_is_read(self) -> None:
+        declarations = self.make_project(
+            {"j": a_join_declaration(to_column="day", arguments=True)}, {}, {}
+        ).declarations()
+        assert [(j.from_model, j.from_columns, j.to_model, j.to_columns)
+                for j in declarations.declared_joins] == [
+            ("fact_sessions", ("date",), "dim_date", ("day",))
+        ]
 
     def test_semantic_models_and_metrics_are_read(self) -> None:
         declarations = self.make_project(

@@ -13,13 +13,14 @@ It imports only the installed package. Each class is the subclass
 
 - `TestDagsterProject` and `TestEditableDagsterProject` are the passing arm,
   this package's own format through the tier-2 and tier-3 contracts;
-- `TestSourceBlindProject`, `TestRaisingProject`, `TestConfirmBlindProject`,
+- `TestSourceBlindProject`, `TestRaisingProject`, `TestDataTestsBlindProject`,
+  `TestArgumentsBlindProject`, `TestConfirmBlindProject`,
   `TestHalfRefusingProject`, `TestCreateBlindProject` and
   `TestPrefixMatchingProject` are the refusing arm, the formats
-  `dagster_dex.planted` ships, the first two through the tier-2 contract and
-  the other four through the tier-3 one, and are meant to go red. The
-  runner asserts which of their tests fail, so a defect that stops failing
-  is red.
+  `dagster_dex.planted` ships, those wrapping `DagsterProject` through the
+  tier-2 contract and those wrapping `EditableDagsterProject` through the
+  tier-3 one, and are meant to go red. The runner asserts which of their
+  tests fail, so a defect that stops failing is red.
 """
 
 from __future__ import annotations
@@ -36,8 +37,10 @@ from dagster_dex.conformance import (
 )
 from dagster_dex.model import definition_hash
 from dagster_dex.planted import (
+    ArgumentsBlindProject,
     ConfirmBlindProject,
     CreateBlindProject,
+    DataTestsBlindProject,
     HalfRefusingProject,
     PrefixMatchingProject,
     RaisingProject,
@@ -115,6 +118,18 @@ class TestRaisingProject(FingerprintedProjectContract):
     def make_project(self, declarations: dict[str, str], semantics: dict[str, str],
                      sources: dict[str, str]) -> DagsterProject:
         return _built(RaisingProject, declarations, semantics, sources)
+
+
+class TestDataTestsBlindProject(FingerprintedProjectContract):
+    def make_project(self, declarations: dict[str, str], semantics: dict[str, str],
+                     sources: dict[str, str]) -> DagsterProject:
+        return _built(DataTestsBlindProject, declarations, semantics, sources)
+
+
+class TestArgumentsBlindProject(FingerprintedProjectContract):
+    def make_project(self, declarations: dict[str, str], semantics: dict[str, str],
+                     sources: dict[str, str]) -> DagsterProject:
+        return _built(ArgumentsBlindProject, declarations, semantics, sources)
 
 
 class TestConfirmBlindProject(EditableProjectContract):

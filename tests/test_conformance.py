@@ -31,8 +31,10 @@ from dagster_dex.conformance import (
 )
 from dagster_dex.model import definition_hash
 from dagster_dex.planted import (
+    ArgumentsBlindProject,
     ConfirmBlindProject,
     CreateBlindProject,
+    DataTestsBlindProject,
     HalfRefusingProject,
     PrefixMatchingProject,
     RaisingProject,
@@ -137,6 +139,15 @@ PLANTED = {
     RaisingProject: {
         "test_malformed_input_never_raises": yaml.YAMLError,
         "test_malformed_input_is_explained_rather_than_silent": yaml.YAMLError,
+    },
+    # dbt's older spelling read alone (#115, #119), one spelling each.
+    DataTestsBlindProject: {
+        "test_a_key_listed_under_data_tests_is_read": AssertionError,
+        "test_a_composite_key_listed_under_data_tests_is_read": AssertionError,
+    },
+    ArgumentsBlindProject: {
+        "test_a_composite_key_with_its_columns_under_arguments_is_read": AssertionError,
+        "test_a_join_with_its_inputs_under_arguments_is_read": AssertionError,
     },
 }
 PLANTED_WRITE = {

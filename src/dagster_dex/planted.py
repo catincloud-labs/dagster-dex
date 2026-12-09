@@ -1,6 +1,6 @@
 # Copyright 2026 David Anaya
 # SPDX-License-Identifier: Apache-2.0
-"""Six formats built wrong on purpose, to watch the contract refuse.
+"""Formats built wrong on purpose, to watch the contract refuse.
 
 A contract seen only passing is not yet evidence of anything. These ship
 beside :mod:`dagster_dex.conformance` so that an implementer outside this
@@ -27,24 +27,32 @@ moved underneath you.
 
 **They wrap this package's formats rather than a toy format of their own.** A
 shipped name is public surface, and a toy shipped to carry them would be a
-second format to keep. :class:`SourceBlindProject` and :class:`RaisingProject`
-wrap :class:`~dagster_dex.project.DagsterProject`, so they are tier 2 and reach
-the tier-1 and tier-2 contracts. The other four wrap
+second format to keep. :class:`SourceBlindProject`, :class:`RaisingProject`,
+:class:`DataTestsBlindProject` and :class:`ArgumentsBlindProject` wrap
+:class:`~dagster_dex.project.DagsterProject`, so they are tier 2 and reach
+the tier-1 and tier-2 contracts. The rest wrap
 :class:`~dagster_dex.project.EditableDagsterProject`, so they are tier 3, and
 are wired to ``EditableProjectContract`` through that contract's hook, which
 stages a target a human edited after the edit was proposed and so builds the
 directory the format writes into.
 
-**Three of the tier-3 four are the write-path defects on record** (#200):
+**:class:`DataTestsBlindProject` and :class:`ArgumentsBlindProject` read only
+dbt's older spelling** (#115, #119): the first reads an entry's tests under
+``tests:`` alone, and the second a test's inputs beside its name alone. Each
+fails the case ``ProjectSourceContract`` writes in dbt's current spelling for
+it, and no other.
+
+**The write-path defects on record are tier-3 formats here** (#200):
 :class:`HalfRefusingProject`, :class:`CreateBlindProject` and
 :class:`PrefixMatchingProject`. Each is the replacement
 ``docs/design/verification.md`` records planting in ``project.py``, under the
 name it gives the defect, made here as a subclass, and each fails one test of
-the tier-3 contract, the one built for it. :class:`ConfirmBlindProject` is the
-fourth.
+the tier-3 contract, the one built for it. :class:`ConfirmBlindProject` is
+tier 3 as well, and is not one of them.
 
 This module does not import pytest, so it imports wherever the package does.
-Like the contract's builders, the six class names are public surface.
+Like the contract's builders, the class names in ``__all__`` are public
+surface.
 
 Measures: src/dagster_dex/protocol.py, ProjectSource
 Measures: src/dagster_dex/protocol.py, FingerprintedProject
@@ -54,9 +62,10 @@ Measures: src/dagster_dex/protocol.py, EditableProject
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 import yaml
 
@@ -65,8 +74,10 @@ from .project import DagsterProject, EditableDagsterProject, _within
 from .protocol import EditOutcome, ProposedEdit
 
 __all__ = [
+    "ArgumentsBlindProject",
     "ConfirmBlindProject",
     "CreateBlindProject",
+    "DataTestsBlindProject",
     "HalfRefusingProject",
     "PrefixMatchingProject",
     "RaisingProject",
@@ -109,6 +120,107 @@ class RaisingProject(DagsterProject):
         for text in self._declaration_sources.values():
             yaml.safe_load(text)
         return super().declarations()
+
+
+class DataTestsBlindProject(DagsterProject):
+    """Reads an entry's tests under ``tests:`` alone, so ``data_tests:`` declares nothing.
+
+    Breaks the tier-1 statement in ``ProjectSource`` for dbt's current
+    spelling: ``data_tests:`` is dbt's key for an entry's tests, and ``tests:``
+    its older alias. This one parses each declaration file as though
+    ``data_tests:`` were absent, which is the shape of a parser that reads
+    ``entry.get("tests")`` and nothing else, the defect #115 found here. Under
+    ``ProjectSourceContract``, and so under ``FingerprintedProjectContract``,
+    it fails exactly ``test_a_key_listed_under_data_tests_is_read`` and
+    ``test_a_composite_key_listed_under_data_tests_is_read``, each with an
+    ``AssertionError``. Every other case writes ``tests:``, so every other
+    assertion passes.
+    """
+
+    def declarations(self) -> ProjectDeclarations:
+        return _declarations_rewritten(self, _drop_data_tests)
+
+
+class ArgumentsBlindProject(DagsterProject):
+    """Reads a test's inputs beside its name alone, so ``arguments:`` holds none.
+
+    Breaks the tier-1 statement in ``ProjectSource`` for dbt's current
+    spelling: dbt asks for a test's inputs under ``arguments:``, and reads the
+    older form, the inputs beside the test's name, beneath it. This one parses
+    each declaration file as though ``arguments:`` were absent, which is the
+    shape of a parser that reads ``payload.get("combination_of_columns")`` and
+    nothing else, the defect #119 found here. Under ``ProjectSourceContract``,
+    and so under ``FingerprintedProjectContract``, it fails exactly
+    ``test_a_composite_key_with_its_columns_under_arguments_is_read`` and
+    ``test_a_join_with_its_inputs_under_arguments_is_read``, each with an
+    ``AssertionError``. Every other case writes the inputs beside the test's
+    name, so every other assertion passes.
+    """
+
+    def declarations(self) -> ProjectDeclarations:
+        return _declarations_rewritten(self, _drop_arguments)
+
+
+#: The keys dbt lists an entry's tests under.
+_TEST_KEYS = ("tests", "data_tests")
+
+
+def _declarations_rewritten(
+    project: DagsterProject, rewrite: Callable[[dict[str, Any]], None]
+) -> ProjectDeclarations:
+    """``project``'s declarations, parsed from its declaration files with
+    ``rewrite`` applied to every model and column entry first.
+
+    A file that is not readable YAML is passed through as it is, so the
+    format's own note for it still appears. The rewritten text is used for the
+    one parse :meth:`DagsterProject.declarations` memoizes, and the text the
+    project was built from is put back after it.
+    """
+
+    held = project._declaration_sources
+    project._declaration_sources = {
+        origin: _rewritten(text, rewrite) for origin, text in held.items()
+    }
+    try:
+        return DagsterProject.declarations(project)
+    finally:
+        project._declaration_sources = held
+
+
+def _rewritten(text: str, rewrite: Callable[[dict[str, Any]], None]) -> str:
+    try:
+        document = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return text
+    if not isinstance(document, dict):
+        return text
+    for model in document.get("models") or []:
+        if not isinstance(model, dict):
+            continue
+        rewrite(model)
+        for column in model.get("columns") or []:
+            if isinstance(column, dict):
+                rewrite(column)
+    return yaml.safe_dump(document, sort_keys=False)
+
+
+def _drop_data_tests(entry: dict[str, Any]) -> None:
+    # The planted defect: the entry's `data_tests:` is never read.
+    entry.pop("data_tests", None)
+
+
+def _drop_arguments(entry: dict[str, Any]) -> None:
+    for key in _TEST_KEYS:
+        tests = entry.get(key)
+        for test in tests if isinstance(tests, list) else []:
+            if not isinstance(test, dict):
+                continue
+            # The planted defect: a test's `arguments:` is never read, whether
+            # the test is named by its one key or by `test_name:`.
+            test.pop("arguments", None)
+            for payload in test.values():
+                if isinstance(payload, dict):
+                    payload.pop("arguments", None)
 
 
 class ConfirmBlindProject(EditableDagsterProject):
