@@ -73,10 +73,6 @@ _HEADING = re.compile(r"#{1,6}(\s|$)")
 #: A table's separator row: pipes, dashes, colons and spaces only.
 _SEPARATOR_ROW = re.compile(r"\|[\s:|-]*-[\s:|-]*\|?\s*$")
 
-#: The start of a line that opens or closes a fenced block.
-_FENCES = ("```", "~~~")
-
-
 class CannotCheck(Exception):
     """The README or the design document cannot be read as this check needs."""
 
@@ -120,7 +116,12 @@ class Code:
 
 
 def _block(readme: str) -> list[str]:
-    """The lines between the one marker and the next heading, fences skipped."""
+    """The lines between the one marker and the next heading.
+
+    The section holds no fenced block. A `#` line inside one added later would
+    end the block early, and the rows after it would go unread, which the
+    missing-row refusals report rather than pass.
+    """
     lines = readme.splitlines()
     marks = [i for i, line in enumerate(lines) if line.startswith(MARKER)]
     if len(marks) != 1:
@@ -129,16 +130,10 @@ def _block(readme: str) -> list[str]:
             % (MARKER, len(marks))
         )
     block: list[str] = []
-    fenced = False
     for line in lines[marks[0] + 1:]:
-        if line.lstrip().startswith(_FENCES):
-            fenced = not fenced
-        elif fenced:
-            continue
-        elif _HEADING.match(line):
+        if _HEADING.match(line):
             break
-        else:
-            block.append(line)
+        block.append(line)
     return block
 
 
