@@ -48,9 +48,9 @@ parameters are keyword only, with defaults that write what they wrote before.
 1.3.0 shipped, and no signature in either changed: each gained a check, run
 when the module loads, that every name in its `__all__` is defined (#218), and
 `protocol.py` reworded one sentence of `EditConflict`'s docstring (#227).
-`__init__.py`, `checks.py` and `dex.py` gained the same `__all__` check, and
+Every other module in `src/dagster_dex/` gained the same `__all__` check, and
 `checks.py` and `dex.py` checks on their own constants (#218); none of them
-fires on the shipped tree. The composite-key fix changes what
+fires on the shipped tree. #227 also rewrote docstrings in `planted.py`. The composite-key fix changes what
 `declarations()` returns for one shape of file, which the owner ruled a fix
 that ships in a minor (#250, ruling 5.5). The engine range and the tested pin
 are where 1.3.0 left them: `git grep -h -o 'core==[0-9][0-9.]*' v1.4.0 | sort -u`
