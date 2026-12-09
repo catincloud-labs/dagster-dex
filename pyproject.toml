@@ -170,7 +170,10 @@ dagster_dex = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Registered so an unregistered-marker WARNING never stands in for the guard.
+# `--strict-markers` makes a marker that is used and not registered below an
+# error rather than a warning, so a misspelt marker cannot leave a guard keyed
+# on it watching nothing (#249, ruling 5.2).
+addopts = ["--strict-markers"]
 # `tests/conftest.py` holds every test carrying this marker to zero skips while
 # DEX_UPSTREAM_CONTRACT_REQUIRED=1, which is what keeps the acceptance criterion
 # from passing over assertions upstream declined to run.

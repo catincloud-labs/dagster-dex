@@ -9,7 +9,7 @@
   `tests/test_criterion_guard.py`, `tests/test_documented_commands.py`,
   `tests/test_pin_coherence.py`, `tests/test_ascii_only.py`,
   `tests/test_readme_excerpt.py`, `tests/test_readme_spellings.py`,
-  `tests/test_design_docs.py`,
+  `tests/test_design_docs.py`, `tests/test_package_lists.py`,
   `tests/test_file_upstream_red.py`, `scripts/resolve_engine_range.py`,
   `scripts/file_upstream_red.py`, `scripts/dbt_spelling.py`,
   `scripts/check_readme_excerpt.py`, `scripts/check_readme_spellings.py`,
@@ -29,7 +29,9 @@
   #278's branch, read against `main` at `b994a0e`; the sections the parity
   check touches written 2026-12-09 on #283's branch, read against `main`
   at `961fe6d`; the sections the signer check touches written 2026-12-09 on
-  #286's branch, read against `main` at `04a7404`
+  #286's branch, read against `main` at `04a7404`; the guard table's rows for
+  the package's own lists written 2026-12-09 on #288's branch, read against
+  `main` at `5224544`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -778,6 +780,8 @@ out: it needs no tag and runs on every pull request.
 | Write-path driver | Pre-write-tier tree and four mutations | recorded, #25; re-run here |
 | `dagster_dex.conformance`, in `tests/test_conformance.py` | The formats `dagster_dex.planted` ships, each held to the tests it fails; a corrected defect (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
 | The planted-format lists, in `tests/test_conformance.py` | A format on no list, a `Test*` class on no list, `REFUSING` out of step, a table row missing or extra (2026-12-08) | recorded, #272 |
+| The package's own lists, in `tests/test_package_lists.py` | A public name left out of each module's `__all__`, an imported name or another module's private name listed, a `dagster_dex/` constant left out of `_METADATA_KEYS` and a stray entry in it, each listed option no longer read by `project_from_context`, and an option listed with no case (2026-12-09) | recorded, #288 |
+| `--strict-markers`, in `pyproject.toml` | An unregistered marker on a test: red with the setting, green without it (2026-12-09) | recorded, #288 |
 | The shipped contract from the wheel | The same formats, read per test; each defect corrected, a wheel missing either module, a dropped test, an editable install (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
 | `scripts/check_readme_excerpt.py` | `tests/test_readme_excerpt.py` | standing |
 | `scripts/check_readme_spellings.py` | `tests/test_readme_spellings.py` | standing |
