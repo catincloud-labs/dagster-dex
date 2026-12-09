@@ -9,10 +9,12 @@
   `tests/test_criterion_guard.py`, `tests/test_documented_commands.py`,
   `tests/test_pin_coherence.py`, `tests/test_ascii_only.py`,
   `tests/test_readme_excerpt.py`, `tests/test_readme_spellings.py`,
+  `tests/test_readme_metadata.py`,
   `tests/test_design_docs.py`, `tests/test_package_lists.py`,
   `tests/test_file_upstream_red.py`, `scripts/resolve_engine_range.py`,
   `scripts/file_upstream_red.py`, `scripts/dbt_spelling.py`,
   `scripts/check_readme_excerpt.py`, `scripts/check_readme_spellings.py`,
+  `scripts/check_readme_metadata.py`,
   `scripts/drive_dex_against_the_wheel.py`,
   `scripts/drive_the_write_path_against_the_wheel.py`,
   `scripts/run_the_shipped_contract_from_the_wheel.py`,
@@ -731,10 +733,13 @@ in [AGENTS.md, *This repository is ASCII*](../../AGENTS.md#this-repository-is-as
 
 `tests/test_design_docs.py` holds every document in this directory to its
 header, its Describes paths, the `dagster_dex` names it uses and its relative
-links; [README.md, *What is checked*](README.md#what-is-checked) lists exactly
+links, and the repository's `README.md` to its links into the tree;
+[README.md, *What is checked*](README.md#what-is-checked) lists exactly
 what. Its standing red arms cover the readers it relies on:
 `test_the_symbol_check_reads_a_known_name_both_ways`,
-`test_the_link_reader_refuses_what_it_cannot_read` and the heading slug. The
+`test_the_link_reader_refuses_what_it_cannot_read`,
+`test_an_absolute_link_into_the_tree_that_lands_nowhere_is_refused` and the
+heading slug. The
 header and Describes-path checks have no planted red. None of it can tell
 whether the prose is true.
 
@@ -785,6 +790,7 @@ out: it needs no tag and runs on every pull request.
 | The shipped contract from the wheel | The same formats, read per test; each defect corrected, a wheel missing either module, a dropped test, an editable install (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
 | `scripts/check_readme_excerpt.py` | `tests/test_readme_excerpt.py` | standing |
 | `scripts/check_readme_spellings.py` | `tests/test_readme_spellings.py` | standing |
+| `scripts/check_readme_metadata.py` | `tests/test_readme_metadata.py` | standing |
 | The whole loop's impact assertion | The `deps=` edge removed | recorded, `checks.yml` |
 | The other two real-Dagster example steps | None found | none |
 | The declared-key checks example | Five planted executor defects, at both ends of the range (2026-11-10) | recorded, here |

@@ -35,7 +35,12 @@ one. It requires the three bullets and a known Status, a date and a
 commit-shaped sha on the Reviewed line, that every path on the Describes line
 exists, that every backticked `dagster_dex.<module>.<name>` the document
 mentions resolves to an attribute of that module, and that every relative
-inline link reaches a file and, where it names one, a heading. It refuses
-reference-style links rather than reading them. It does not check that the
+inline link reaches a file and, where it names one, a heading. It reads the
+repository's own `README.md` the same way, where the links into the tree are
+absolute because it is the package's page on PyPI: a link into
+`https://github.com/catincloud-labs/dagster-dex/blob/main/` or `tree/main/` is
+read as a path in the tree, and a link to any other site is not read. It
+refuses reference-style links, and a link into the tree written as anything
+but an inline link, rather than reading them. It does not check that the
 Reviewed commit exists, and it cannot check that the prose is true;
 re-reading against the code is what the Reviewed line records.

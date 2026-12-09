@@ -67,6 +67,32 @@ leg 12 ok         : definition_changed, and sales.amount reported as uncheckable
 CI runs this example on every pull request and refuses the change if any line
 quoted above is not one the run printed.
 
+## What a declared-key check carries
+
+`dagster_dex.checks.build_declaration_checks` gives each key your declaration
+files declare a Dagster asset check, which dex-core's `maintain verify` judges;
+[docs/design/dagster-to-dex.md, *Declared keys as Dagster asset checks*](https://github.com/catincloud-labs/dagster-dex/blob/main/docs/design/dagster-to-dex.md#declared-keys-as-dagster-asset-checks)
+says how. These are the names you meet on those checks and their results, and
+on the artifact a reduced project travels in.
+
+<!-- held to the code: scripts/check_readme_metadata.py holds each key row to `_METADATA_KEYS` in src/dagster_dex/checks.py both ways, and each value in the second table to the constant it spells; the other cells are read, not checked -->
+
+| Metadata key | Carried on | What it holds |
+| --- | --- | --- |
+| `dagster_dex/claim_id` | each check, and every result | The claim's id: a sha256 over the declaration's kind, model and columns. Moving the declaration to another file, or the asset under another prefix, keeps it |
+| `dagster_dex/model` | each check | The declared model, as the declaration names it |
+| `dagster_dex/columns` | each check | The declared columns, in the order and case the author wrote them |
+| `dagster_dex/measured` | every result | Whether dex-core judged the claim. A result it did not judge never passes, and warns |
+| `dagster_dex/reason` | a result that was not measured | Why not, in dex-core's words where it gave any, cut before any quote of the warehouse's own message |
+| `dagster_dex/duplicate_count` | a measured failure, when a count is known | The rows that repeat the key: dex-core's count where its finding gives one, otherwise the rows less the distinct keys in its grain-coverage record. A count, never a row value |
+| `dagster_dex/engine` | every result | The engine that answered, as `exmergo-dex-core <version>` |
+
+| Name | Value | What it means |
+| --- | --- | --- |
+| Check name | `declared_key__<column>__<column>` | One `<column>` per declared column; a composite key's columns sorted and lowercased, so reordering them does not rename the check |
+| Check name suffix | `__<first 12 characters of the claim id>` | Added when a column holds a character a Dagster name cannot, which is written as `_`, or when two keys on one asset would share a name |
+| Artifact schema version | `1` | The `schema_version` an artifact is written with. The reader requires exactly this value and refuses any other |
+
 ## Pointing dex at your graph
 
 Once the package is installed, name the format in dex's own config:
