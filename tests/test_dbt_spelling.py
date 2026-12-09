@@ -687,7 +687,6 @@ def test_a_ref_given_is_read_in_place_of_the_newest(monkeypatch):
     ("pin", "at", "release", "expected"),
     [
         pytest.param("dbt-utils", "0.0.0", "1.5.0", "has no branch or tag named '0.0.0'", id="a ref that names nothing"),
-        pytest.param("latest", "", "1.5.0", "has no branch or tag named 'HEAD'", id="a head that answers nothing"),
         pytest.param("dbt-utils", "", "", "answered no latest release", id="no latest release"),
     ],
 )

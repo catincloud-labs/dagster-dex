@@ -54,9 +54,11 @@ name: upstream main
 # fetch raises `FetchFailed` (or `PinMismatch`) naming the pin, and the filer
 # files every red naming either under `upstream:dbt` instead (#256, comment
 # 7562348618; #257). Its forced red is `dbt_schemas_ref` set to
-# `da8efc341f3f88af46f0fe1a4f446a746c478733`, a commit of dbt-jsonschema
-# older than its `latest_fusion` schema: the run reads dbt there instead of at
-# the pins, and that file's fetch is a 404. A scheduled run never sets it.
+# `b5a5d67a6530f1b7cd3cb591c23c1ae381367e4f`, a commit of dbt-jsonschema
+# older than its `latest` schema: the run reads dbt there instead of at the
+# pins, and that file's fetch is a 404, keyed `fetch::latest`. It is a
+# different pin from `dbt-newest.yml`'s forced fetch red on purpose, so
+# neither absorbs the other. A scheduled run never sets it.
 
 on:
   schedule:

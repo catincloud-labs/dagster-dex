@@ -232,7 +232,7 @@ def classify(reds: Sequence[Red], run: str) -> list[Red]:
 
     found: list[Red] = []
     for red in reds:
-        fetch = _FETCH.search(red.message) or _FETCH.search(red.text)
+        fetch = _FETCH.search(red.message)
         findings = _FINDING_LINE.findall(red.message) if run == "dbt-newest" else []
         if fetch:
             found.append(replace(red, pin=fetch.group(1), message=fetch.group(0).strip().rstrip('"')))

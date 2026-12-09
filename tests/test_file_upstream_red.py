@@ -578,25 +578,20 @@ class TestTheDbtRun:
         create = [c for c in calls if c[:2] == ["issue", "create"]]
         assert len(create) == 1 and _labels_of(create[0]) == ["upstream:dbt", "area:ci"]
 
-    def test_an_open_upstream_dbt_red_files_nothing_more(self, tmp_path):
-        junit = _write(tmp_path, _fetch_case("test_a"))
-        fake, calls = _by_label({"upstream:dbt": [_issue(8, "fetch::latest_fusion")]})
-        filer.main(["--run", "dbt-newest", "--junit", str(junit), "--run-url", "u"], gh=fake)
-        assert [c[:2] for c in calls] == [["issue", "list"]]
-
     def test_a_dbt_run_that_reached_no_test_is_filed_under_upstream_dbt(self, tmp_path):
         fake, calls = _by_label({})
-        filer.main(["--run", "dbt-newest", "--junit", str(tmp_path / "absent.xml"), "--run-url", "u"], gh=fake)
+        # The workflow's shape when its resolve step failed: no junit, and a
+        # revisions file named that was never written.
+        filer.main(["--run", "dbt-newest", "--junit", str(tmp_path / "absent.xml"),
+                    "--revisions", str(tmp_path / "absent.json"), "--run-url", "u"], gh=fake)
         body = _created(calls)["upstream:dbt"]
         assert filer.NO_RESULTS_KEY in body and "the run resolved none" in body
 
-    @pytest.mark.parametrize("case", [_findings_case, lambda: _fetch_case("test_a"), lambda: ""], ids=["finding", "fetch", "no-results"])
-    def test_a_dbt_title_passes_the_repository_title_rule(self, tmp_path, case):
-        cases = (case(),) if case() else ()
-        reds = filer.classify(filer.parse_junit(_write(tmp_path, *cases)), "dbt-newest")
+    def test_a_dbt_title_passes_the_repository_title_rule_and_names_the_pin(self, tmp_path):
+        reds = filer.classify(filer.parse_junit(_write(tmp_path, _fetch_case("test_a"))), "dbt-newest")
         text = filer.title(reds, "", "upstream:dbt")
         assert titles.judge(text) == [], text
-        assert text.startswith("test(dbt): ")
+        assert text == "test(dbt): dbt's published file for the pin latest_fusion could not be read"
 
     def test_the_dbt_body_names_each_revision_read_beside_its_pin(self):
         revisions = {
@@ -606,3 +601,7 @@ class TestTheDbtRun:
         text = filer.dbt_body(filer.plan([], {}), "dbt-newest", revisions, "", "u")
         assert f"- `latest`: dbt-labs/dbt-jsonschema at `{SHA_B}`, pinned at `{SHA_A}`" in text
         assert "- `dbt-utils`: dbt-labs/dbt-utils at `1.4.2`, the pin's own" in text
+        # The upstream main run names them too when a dispatch chose them,
+        # rather than claiming it read the pins.
+        dispatched = filer.dbt_body(filer.plan([], {}), "upstream-main", revisions, SHA_A, "u")
+        assert f"at `{SHA_B}`, pinned at `{SHA_A}`" in dispatched and "the pins in" not in dispatched

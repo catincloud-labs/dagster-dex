@@ -295,9 +295,10 @@ red; `continue-on-error` would turn it green.
   `v1.4.0` fails collection because the conformance module did not exist yet
   (the test-keyed arm). A dispatch is refused until the workflow file exists on
   the default branch, measured as an HTTP 404. A third, for the schema-fetch
-  arm, is owed after #257's pull request merges: `dbt_schemas_ref` set to a
-  commit of dbt-jsonschema older than its `latest_fusion` schema reads dbt
-  there, and that file's fetch is a 404. Measured on a desk, not by a run.
+  arm, is owed after #257's pull request merges: `dbt_schemas_ref` set to
+  `b5a5d67a6530f1b7cd3cb591c23c1ae381367e4f`, a commit of dbt-jsonschema
+  older than its `latest` schema, reads dbt there, and that file's fetch is a
+  404 filed under `upstream:dbt`. Measured on a desk, not by a run.
 
 Why it is a separate workflow file, and why `tests/test_pin_coherence.py`
 correctly does not see its git URL, is the preamble of `upstream-main.yml`.
