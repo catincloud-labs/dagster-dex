@@ -457,7 +457,7 @@ jobs:
 
       - name: Core runs with no engine installed (control)
         run: |
-          uv run --no-project --python ${{ matrix.python }} --with-editable . \
+          uv run --no-project --python ${{ matrix.python }} --with-editable '.[test]' \
             --with pytest==8.4.1 \
             python -m pytest tests \
             --ignore=tests/test_dex_bridge.py \
@@ -502,7 +502,7 @@ jobs:
       # instead of letting it read green over a skip.
       - name: Boundary runs against this end of the range
         run: |
-          uv run --no-project --python 3.13 --with-editable . \
+          uv run --no-project --python 3.13 --with-editable '.[test]' \
             --with pytest==8.4.1 \
             --with exmergo-dex-core==${{ matrix.version }} --with sqlglot==30.13.0 \
             --with duckdb \
@@ -563,7 +563,7 @@ jobs:
       # against. `sqlglot` is pinned for determinism only.
       - name: Boundary runs against the real engine
         run: |
-          uv run --no-project --with-editable . \
+          uv run --no-project --with-editable '.[test]' \
             --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
             python -m pytest tests --ignore=tests/test_upstream_contract.py
 

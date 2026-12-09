@@ -35,6 +35,18 @@
 # A pin moves only in the change that applies a ruling on a red from the
 # daily run against the newest, and a key that joins the kept list moves the
 # schema pin in the same change (#250, ruling 8.3).
+#
+# `exempt`, at the end, is the write side's one recorded exemption, in its
+# two parts (#250, rulings 1.2, 4.1 and 6.6; #256, comment 7560951802). What
+# this package writes in dbt's spelling is validated against each schema pin
+# by `tests/test_dbt_spelling_writes.py`, and a refusal is red unless an entry
+# covers it: the entry's `schema`, one of its `writes`, one of its `places`
+# (a path as `places` above, `[]` for each item), and every property the
+# refusal names, which the entry's `refusal` says is `missing` or
+# `unexpected`. A refusal that names no property, or whose value holds an
+# error that names none, such as a wrong type, is covered by no entry. An
+# entry, or any write, place or property in it, that covers no refusal is
+# red too. `part` says which part of the exemption an entry is.
 
 pins:
   - name: latest
@@ -947,3 +959,62 @@ ignored:
     places:
       - unique_combination_of_columns
     reason: how the test quotes the columns, not which columns the key holds
+
+exempt:
+  - part: builders_defaults
+    schema: latest_fusion
+    writes:
+      - conformance.a_composite_key_declaration()
+      - conformance.a_composite_key_declaration(data_tests=True)
+    places:
+      - $.models[].tests[]
+      - $.models[].data_tests[]
+    refusal: unexpected
+    properties:
+      - combination_of_columns
+    reason: "the builder's default writes a test's inputs beside its name; the claim covers dbt-core alone (#250, ruling 2.4) and the defaults are kept for implementers (#250, ruling 4.1)"
+  - part: builders_defaults
+    schema: latest_fusion
+    writes:
+      - conformance.a_join_declaration()
+      - conformance.a_join_declaration(data_tests=True)
+    places:
+      - $.models[].columns[].tests[]
+      - $.models[].columns[].data_tests[]
+    refusal: unexpected
+    properties:
+      - field
+      - to
+    reason: "the builder's default writes a test's inputs beside its name; the claim covers dbt-core alone (#250, ruling 2.4) and the defaults are kept for implementers (#250, ruling 4.1)"
+  - part: builders_defaults
+    schema: latest
+    writes:
+      - conformance.a_semantic_definition()
+    places:
+      - $.metrics[]
+    refusal: missing
+    properties:
+      - label
+    reason: "the semantic builder writes no metric label, and what it writes does not change (#256, comment 7560951802)"
+  - part: builders_defaults
+    schema: latest
+    writes:
+      - conformance.a_semantic_definition()
+      - conformance.a_semantic_definition_without_expr()
+    places:
+      - $.semantic_models[].dimensions[]
+    refusal: missing
+    properties:
+      - type_params
+    reason: "the semantic builders write a time dimension with no type_params, and what they write does not change (#256, comment 7560951802)"
+  - part: older_semantic_spelling
+    schema: latest_fusion
+    writes:
+      - conformance.a_semantic_definition()
+      - examples/walk_the_whole_loop.py SEMANTICS_YML
+    places:
+      - $.metrics[]
+    refusal: unexpected
+    properties:
+      - type_params
+    reason: "a metric's type_params is the older semantic spelling, which this package reads (#250, rulings 3.6 and 6.6)"

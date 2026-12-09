@@ -140,7 +140,7 @@ jobs:
           SHA: ${{ steps.upstream.outputs.sha }}
           DIR: ${{ inputs.package_dir || 'packages/dex-core' }}
         run: |
-          uv run --no-project --python 3.13 --with-editable . \
+          uv run --no-project --python 3.13 --with-editable '.[test]' \
             --with pytest==8.4.1 \
             --with "exmergo-dex-core @ git+https://github.com/exmergo/dex@${SHA}#subdirectory=${DIR}" \
             --with sqlglot==30.13.0 --with duckdb \

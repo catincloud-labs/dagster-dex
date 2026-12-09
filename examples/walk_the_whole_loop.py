@@ -201,19 +201,30 @@ sources:
 #: `expr` on every field on purpose. A bare column reference is what a
 #: consumer needs to check a definition against the warehouse; anything else
 #: resolves to no column, and leg 12 turns that into an observation rather
-#: than a footnote.
+#: than a footnote. `label`, the dimension's `type` and `type_params`, and
+#: `agg` are what dbt's `latest` schema requires (#256, comment 7560951802);
+#: this package reads none of them but `type`, and only to compare it with
+#: `categorical`. `agg` follows `expr` so leg 12's redefinition still finds the
+#: measure. The metric's `type_params` is dbt's older semantic spelling, the
+#: one this package reads, which `latest_fusion` refuses under a recorded
+#: exemption (#250, ruling 6.6).
 SEMANTICS_YML = """\
 semantic_models:
   - name: sales
     model: ref('fact_sales')
     dimensions:
       - name: date_key
+        type: time
+        type_params:
+          time_granularity: day
         expr: date_key
     measures:
       - name: amount
         expr: amount
+        agg: sum
 metrics:
   - name: total_amount
+    label: Total amount
     type: simple
     type_params:
       measure: amount

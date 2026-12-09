@@ -201,12 +201,12 @@ Three steps. From the repository root:
 
 ```bash
 # 1. the control -- no orchestrator, no engine
-uv run --no-project --with-editable . --with pytest==8.4.1 \
+uv run --no-project --with-editable '.[test]' --with pytest==8.4.1 \
   python -m pytest tests --ignore=tests/test_dex_bridge.py \
   --ignore=tests/test_upstream_contract.py
 
 # 2. the boundary, against the real engine
-uv run --no-project --with-editable . --with pytest==8.4.1 \
+uv run --no-project --with-editable '.[test]' --with pytest==8.4.1 \
   --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
   python -m pytest tests --ignore=tests/test_upstream_contract.py
 
@@ -416,7 +416,7 @@ so both are now jobs. What each job proves, and how it fails:
   Reproduce the axis at a desk:
 
   ```bash
-  DEX_UPSTREAM_CONTRACT_REQUIRED=1 uv run --no-project --with-editable . \
+  DEX_UPSTREAM_CONTRACT_REQUIRED=1 uv run --no-project --with-editable '.[test]' \
     --with pytest==8.4.1 --with sqlglot==30.13.0 --with duckdb \
     --with 'exmergo-dex-core @ git+https://github.com/exmergo/dex@main#subdirectory=packages/dex-core' \
     python -m pytest tests/test_upstream_contract.py tests/test_dex_bridge.py -p no:cacheprovider
