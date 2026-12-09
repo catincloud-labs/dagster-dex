@@ -199,7 +199,7 @@ def _rewritten(text: str, rewrite: Callable[[dict[str, Any]], None]) -> str:
         for column in model.get("columns") or []:
             if isinstance(column, dict):
                 rewrite(column)
-    return yaml.safe_dump(document, sort_keys=False)
+    return str(yaml.safe_dump(document, sort_keys=False))
 
 
 def _drop_data_tests(entry: dict[str, Any]) -> None:
