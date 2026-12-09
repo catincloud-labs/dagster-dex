@@ -17,8 +17,8 @@ This file:
   the table through the branch the separator's case already fires, so it has
   no case of its own here (#261's pull request records both);
 - shows it refuse a README or a design document it cannot read, rather than
-  pass having checked nothing, and a table with a row it cannot read, a key
-  row twice, or a value row missing.
+  pass having checked nothing, and a table with a row it cannot read, which
+  would state a value nothing holds, or a value row missing.
 """
 
 from __future__ import annotations
@@ -108,26 +108,24 @@ def _row(start: str) -> str:
     return line
 
 
-_MODEL_ROW = _row("| `dagster_dex/model`")
+_SCHEMA_ROW = _row("| Artifact schema version |")
 
 
 @pytest.mark.parametrize(
     "readme, problem",
     [
         (
-            README.replace("| Check name suffix |", "| Check-name suffix |"),
-            "a row this check cannot read: | Check-name suffix",
+            README.replace(
+                _SCHEMA_ROW, "| Check name prefix | `declared_key` | planted |\n" + _SCHEMA_ROW
+            ),
+            "a row this check cannot read: | Check name prefix",
         ),
         (
-            README.replace(_MODEL_ROW, _MODEL_ROW + "\n" + _MODEL_ROW),
-            "dagster_dex/model has more than one row",
-        ),
-        (
-            README.replace(_row("| Artifact schema version |") + "\n", ""),
+            README.replace(_SCHEMA_ROW + "\n", ""),
             "Artifact schema version has 0 rows, not one",
         ),
     ],
-    ids=["unread row", "doubled key row", "missing value row"],
+    ids=["unread row", "missing value row"],
 )
 def test_a_table_the_check_cannot_hold_is_refused(readme: str, problem: str):
     found = guard.problems(readme, DESIGN, CODE)

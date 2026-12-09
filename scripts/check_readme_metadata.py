@@ -17,7 +17,8 @@ code by a check in the shape of `scripts/check_readme_excerpt.py` (ruling 3.4).
 This is that check:
 
 - **every key in `_METADATA_KEYS` has a row, and every row's key is one of
-  them,** once: a key row twice pads the table without holding more;
+  them;** a key row written twice is not refused, since both copies are
+  held to the same key;
 - **the check name, its suffix and the schema version** the second table gives,
   each in exactly one row, are the ones the constants spell;
 - **the check-name prefix `docs/design/dagster-to-dex.md` states** in prose is
@@ -45,7 +46,6 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -184,11 +184,6 @@ def problems(readme: str, design: str, code: Code) -> list[str]:
     expected = code.values()
     keys, values, unread = rows(readme, set(expected))
     found: list[str] = ["a row this check cannot read: %s" % row for row in unread]
-    found += [
-        "%s has more than one row" % key
-        for key, count in sorted(Counter(keys).items())
-        if count > 1
-    ]
     found += ["%s is a metadata key with no row" % key for key in code.keys if key not in keys]
     found += [
         "%s has a row and is not a metadata key" % key

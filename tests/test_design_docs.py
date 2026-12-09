@@ -58,13 +58,22 @@ _SYMBOL = re.compile(r"`(dagster_dex(?:\.[A-Za-z_]\w*)+)(?:\([^`]*\))?`")
 _LINK = re.compile(r"\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 #: Forms this file does not read, refused so they cannot go unchecked.
 _UNREAD = (
+    (
+        "a link into the tree not written as an inline link",
+        re.compile(
+            r"(?<!\]\()(?<!\]\(<)https?://(?:www\.)?github\.com/catincloud-labs/dagster-dex/"
+            r"(?:blob|tree)/",
+            re.I,
+        ),
+    ),
     ("a reference-style link definition", re.compile(r"^ {0,3}\[[^\]]+\]:\s", re.M)),
     ("an HTML link", re.compile(r"<a\s[^>]*href", re.I)),
 )
 #: Where an absolute link into this repository's tree starts. The README is the
 #: package's page on PyPI, so its links into the tree are written this way.
 _TREE_URL = "https://github.com/catincloud-labs/dagster-dex/"
-_INTO_TREE = re.compile(re.escape(_TREE_URL) + r"(?:blob|tree)/main/([^?#]+)$")
+_INTO_TREE = re.compile(re.escape(_TREE_URL) + r"(?:blob|tree)/main/([^?#]+)(?:\?[^#]*)?$")
+_CODE_SPAN = re.compile(r"`[^`\n]*`")
 _FENCE = re.compile(r"^(```|~~~).*?^\1[ \t]*$", re.M | re.S)
 _HEADING = re.compile(r"^#{1,6} (.+?)\s*$", re.M)
 
@@ -231,14 +240,20 @@ def _broken_links(path: Path, text: str) -> list[str]:
     A relative link is read from ``path``'s directory. An absolute link into
     this repository's ``blob/main/`` or ``tree/main/`` is read from the root
     of the tree (#249, ruling 3.5): the README is the package's page on PyPI,
-    so its links into the tree are absolute. Any other link with a scheme
-    points at another site, or at a page of this repository that is not a
-    file, and is not read.
+    so its links into the tree are absolute. A query string after the path is
+    not part of it. Any other link with a scheme is not read: one to another
+    site, one to a page of this repository that is not a file, and one into
+    the tree spelled any other way (`http://`, another case of the
+    organisation, `blob/HEAD/`, a commit, `raw/`), which ruling 3.5 does not
+    name. A link into the tree written as an autolink or a bare address is
+    refused by `_UNREAD`, rather than skipped.
     """
 
     text = _FENCE.sub("", text)
     links = _LINK.findall(text)
-    broken = [label for label, pattern in _UNREAD if pattern.search(text)]
+    # A code span renders no link, so an address written in one is not a link.
+    spans_out = _CODE_SPAN.sub("", text)
+    broken = [label for label, pattern in _UNREAD if pattern.search(spans_out)]
     if text.count("](") != len(links):
         broken.append("an inline link in a form this file cannot read")
     for link in links:
@@ -269,8 +284,9 @@ def test_every_link_into_the_tree_reaches_its_target(path):
         (f"{_TREE_URL}blob/main/NO_SUCH.md", "no such file"),
         (f"{_TREE_URL}tree/main/no_such_directory", "no such file"),
         (f"{_TREE_URL}blob/main/AGENTS.md#no-such-heading", "no such heading"),
+        (f"{_TREE_URL}blob/main/NO_SUCH.md?plain=1", "no such file"),
     ],
-    ids=["blob file", "tree directory", "heading"],
+    ids=["blob file", "tree directory", "heading", "query string"],
 )
 def test_an_absolute_link_into_the_tree_that_lands_nowhere_is_refused(link: str, cause: str):
     """The absolute branch's firing arms, planted in a copy of the README."""
@@ -300,7 +316,11 @@ def test_the_link_reader_refuses_what_it_cannot_read():
     found even where the filesystem would say it was."""
 
     assert _LINK.findall('[a](NOPE.md "t")') == ["NOPE.md"]
-    assert _UNREAD[0][1].search("[ref]: ../../NO_SUCH.md")
+    assert _UNREAD[1][1].search("[ref]: ../../NO_SUCH.md")
+    assert _UNREAD[0][1].search(f"see <{_TREE_URL}blob/main/AGENTS.md>")
+    assert _UNREAD[0][1].search(f"see {_TREE_URL}tree/main/docs")
+    assert not _UNREAD[0][1].search(f"[a]({_TREE_URL}blob/main/AGENTS.md)")
+    assert not _UNREAD[0][1].search(f"[a](<{_TREE_URL}blob/main/AGENTS.md>)")
     assert _exists_exactly(REPO / "AGENTS.md")
     assert not _exists_exactly(REPO / "agents.md")
 

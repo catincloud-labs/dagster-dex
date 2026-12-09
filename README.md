@@ -84,7 +84,7 @@ on the artifact a reduced project travels in.
 | `dagster_dex/columns` | each check | The declared columns, in the order and case the author wrote them |
 | `dagster_dex/measured` | every result | Whether dex-core judged the claim. A result it did not judge never passes, and warns |
 | `dagster_dex/reason` | a result that was not measured | Why not, in dex-core's words where it gave any, cut before any quote of the warehouse's own message |
-| `dagster_dex/duplicate_count` | a measured failure, when dex-core counts one | How many rows repeat the key: a count, never a row value |
+| `dagster_dex/duplicate_count` | a measured failure, when a count is known | The rows that repeat the key: dex-core's count where its finding gives one, otherwise the rows less the distinct keys in its grain-coverage record. A count, never a row value |
 | `dagster_dex/engine` | every result | The engine that answered, as `exmergo-dex-core <version>` |
 
 | Name | Value | What it means |
