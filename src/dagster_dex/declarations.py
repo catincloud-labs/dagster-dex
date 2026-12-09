@@ -38,6 +38,14 @@ __all__ = ["parse_declarations", "parse_semantics", "parse_source_declarations"]
 _REF = re.compile(r"ref\(\s*['\"]([^'\"]+)['\"]\s*\)")
 #: ``source('erp', 'calendar')``: the source's name, then its table's.
 _SOURCE = re.compile(r"source\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\)")
+#: ``ref('dim_date', v=2)``, ``version=`` too, and after a package's name as
+#: well as a model's: a model version. Recognised to name it in a note, and
+#: never read (#250, ruling 3.4). See :func:`_relationship_target`.
+_REF_VERSION = re.compile(r"ref\((?:\s*['\"][^'\"]+['\"]\s*,){1,2}\s*(?:v|version)\s*=")
+#: ``ref('my_package', 'dim_date')``: a second quoted name, so the first names
+#: a package or project. Recognised to name it in a note, and never read
+#: (#250, ruling 3.5).
+_REF_PACKAGE = re.compile(r"ref\(\s*['\"][^'\"]+['\"]\s*,\s*['\"]")
 #: A bare column reference, and nothing looser. Anything with an operator, a call,
 #: a dotted path or a quote is an expression, and an expression handed to a
 #: consumer expecting a column name is a fabricated reference. See
@@ -92,10 +100,26 @@ def _relationship_target(text: object) -> str | None:
       uses.
 
     Anything else is ``None``, and the caller notes it. That includes a
-    ``ref()`` with a second argument, ``ref('m', v=1)`` or
-    ``ref('pkg', 'm')``: ``_REF`` wants a ``)`` after the first argument, and
-    that reader does not, so it reads a join to the first argument. That
-    difference is older than #131 and not among its rows.
+    ``ref()`` with a second argument, since ``_REF`` wants a ``)`` after the
+    first. The two such forms dbt documents get a note naming the form, from
+    :func:`_unread_ref_form`, where any other target gets the note that it
+    names no resolvable model (#250, ruling 2.8). That reader, read at
+    exmergo/dex ``v1.19.4`` (``0c87baa9``) on 2026-12-09, takes an optional
+    ``v=`` or ``version=`` after the first argument and wants no ``)``:
+
+    - **A model version, ``ref('dim_date', v=2)``, is a difference kept on
+      purpose** (#250, ruling 3.4). That reader reads it as dbt does, a join
+      to the version's label ``dim_date.v2``. This reads no join: nothing in
+      this package handles a model's version, so ``dim_date.v2`` would name
+      no model its graph builds. ``tests/test_project.py`` holds it.
+    - **A package or project, ``ref('my_package', 'dim_date')``,** is read
+      there as a join to ``my_package``, which is not what dbt means. This
+      reads no join while exmergo/dex is asked (#250, ruling 3.5).
+
+    Not ruled: that reader resolves a one-argument ``ref()`` of a model
+    declared with ``versions:`` to the label of the version an unversioned
+    ``ref()`` reads, its ``latest_version``, where this reads the model's
+    name.
     """
 
     if not isinstance(text, str):
@@ -105,6 +129,28 @@ def _relationship_target(text: object) -> str | None:
         return ref.group(1)
     source = _SOURCE.search(text)
     return f"{source.group(1)}.{source.group(2)}" if source else None
+
+
+def _unread_ref_form(text: object) -> str | None:
+    """Which of ``ref()``'s unread forms a ``to:`` is written in, as the
+    words a note names it by, or ``None`` when it is neither.
+
+    A version is named first, so ``ref('my_package', 'dim_date', v=2)`` is
+    noted as a model version: it names one whatever package it names.
+    Recognising a form here is not reading it; :func:`_relationship_target`
+    still reads no join from either.
+    """
+
+    if not isinstance(text, str):
+        return None
+    if _REF_VERSION.search(text):
+        return "a model version, `ref()` with `v=` or `version=`, which this package does not read"
+    if _REF_PACKAGE.search(text):
+        return (
+            "a model in another package or project, `ref()` with two names, "
+            "a form this package does not read"
+        )
+    return None
 
 
 def _test_names(tests: Any, where: str, notes: list[str]) -> list[tuple[str, Any]]:
@@ -375,25 +421,43 @@ def _single_column_keys(
             if name == "unique":
                 found.append(DeclaredKey(model=model, columns=(column,), source="unique"))
             elif name == "relationships" and isinstance(payload, dict):
-                inputs = _test_arguments(payload)
-                target = _relationship_target(inputs.get("to"))
-                field = inputs.get("field")
-                if target is None or not isinstance(field, str) or not field:
-                    notes.append(
-                        f"{model}.{column} declares a relationship that names no "
-                        "resolvable model and column; ignored"
-                    )
-                    continue
-                joins.append(
-                    DeclaredJoin(
-                        from_model=model,
-                        from_columns=(column,),
-                        to_model=target,
-                        to_columns=(field,),
-                        source="relationships",
-                    )
-                )
+                join = _relationship_join(model, column, _test_arguments(payload), notes)
+                if join is not None:
+                    joins.append(join)
     return found
+
+
+def _relationship_join(
+    model: str, column: str, inputs: dict[str, Any], notes: list[str]
+) -> DeclaredJoin | None:
+    """The join a ``relationships`` test on ``model.column`` declares, read
+    from its inputs, or ``None`` with a note.
+
+    A ``to:`` in one of ``ref()``'s unread forms is noted by its form
+    (:func:`_unread_ref_form`). Any other target this does not read, or a
+    missing ``field``, is noted as naming no resolvable model and column.
+    """
+
+    to = inputs.get("to")
+    target = _relationship_target(to)
+    form = _unread_ref_form(to) if target is None else None
+    if form is not None:
+        notes.append(f"{model}.{column} declares a relationship to {form}; ignored")
+        return None
+    field = inputs.get("field")
+    if target is None or not isinstance(field, str) or not field:
+        notes.append(
+            f"{model}.{column} declares a relationship that names no "
+            "resolvable model and column; ignored"
+        )
+        return None
+    return DeclaredJoin(
+        from_model=model,
+        from_columns=(column,),
+        to_model=target,
+        to_columns=(field,),
+        source="relationships",
+    )
 
 
 def _absorb_source_tables(
@@ -546,7 +610,16 @@ def parse_source_declarations(
 def parse_semantics(
     sources: dict[str, str],
 ) -> tuple[list[SemanticModel], list[Metric], list[str]]:
-    """Parse semantic YAML into semantic models, metrics, and notes."""
+    """Parse semantic YAML into semantic models, metrics, and notes.
+
+    dbt's older semantic-layer spelling is read: a top-level
+    ``semantic_models:``, and a metric's measure under its ``type_params:``.
+    A file in dbt's newer spelling gets one note naming it as a form not
+    read yet (#250, rulings 2.8 and 3.6), from
+    :func:`_newer_semantic_spelling`; what it reads otherwise does not
+    change, so a model's semantics there read as nothing and a top-level
+    metric written in it reads with no measure.
+    """
 
     models: list[SemanticModel] = []
     metrics: list[Metric] = []
@@ -561,6 +634,7 @@ def parse_semantics(
             continue
         if not isinstance(document, dict):
             continue
+        notes.extend(_newer_spelling_note(origin, document))
 
         for entry in document.get("semantic_models") or []:
             if not isinstance(entry, dict):
@@ -599,6 +673,60 @@ def parse_semantics(
             )
 
     return models, metrics, notes
+
+
+#: The keys on an entry of a top-level ``models:`` that mark dbt's newer
+#: semantic-layer spelling: the model's semantic model, and its metrics.
+#: Recognised to name the spelling in a note, and never read. Both are on
+#: the ignored list of ``registries/dbt-spelling.yml`` at ``$.models[]``.
+_NEWER_SEMANTIC_MODEL_KEYS = ("semantic_model", "metrics")
+
+
+def _newer_semantic_spelling(document: dict[str, Any]) -> list[str]:
+    """What in ``document`` is written in dbt's newer semantic-layer
+    spelling, as the words a note names each by; empty when nothing is.
+
+    Two marks, each a shape only that spelling has, read off dbt's published
+    schemas (``latest`` and ``latest_fusion`` in ``dbt-labs/dbt-jsonschema``
+    at the revision ``registries/dbt-spelling.yml`` pins):
+
+    - **a model under ``models:`` carrying ``semantic_model:`` or
+      ``metrics:``**, which ``latest_fusion`` allows there and ``latest``
+      does not;
+    - **a top-level metric with no ``type_params:``**, which ``latest``
+      requires of every metric and ``latest_fusion`` allows on none, its
+      keys promoted onto the metric.
+
+    Neither key is read: this recognises the spelling for the note alone.
+    """
+
+    found: list[str] = []
+    entries = document.get("models")
+    models = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+    found.extend(
+        f"a model's `{key}:`" for key in _NEWER_SEMANTIC_MODEL_KEYS
+        if any(key in entry for entry in models)
+    )
+    declared = document.get("metrics")
+    metrics = [e for e in declared if isinstance(e, dict)] if isinstance(declared, list) else []
+    if any("type_params" not in entry for entry in metrics):
+        found.append("a metric with no `type_params:`")
+    return found
+
+
+def _newer_spelling_note(origin: str, document: dict[str, Any]) -> list[str]:
+    """The one note a file in dbt's newer semantic-layer spelling gets, naming
+    what marked it (:func:`_newer_semantic_spelling`); none for any other."""
+
+    newer = _newer_semantic_spelling(document)
+    if not newer:
+        return []
+    return [
+        f"semantic file {origin!r} is written in dbt's newer semantic-layer "
+        f"spelling ({', '.join(newer)}), a form not read yet; this package "
+        "reads the older one, a top-level `semantic_models:` and a metric's "
+        "`type_params:`"
+    ]
 
 
 def _named(entries: Any) -> tuple[str, ...]:

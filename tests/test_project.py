@@ -22,6 +22,7 @@ from dagster_dex import (
 from dagster_dex.conformance import (
     a_composite_key_declaration,
     a_join_declaration,
+    a_semantic_definition,
     a_single_key_declaration,
     a_source_declaration,
 )
@@ -925,6 +926,130 @@ class TestARelationshipToASource:
             }
         ).declarations()
         assert declarations.declared_joins == (SOURCE_JOIN,)
+        assert declarations.notes == ()
+
+
+#: The note a relationship to a model version gets, whole.
+A_VERSION = (
+    "fact_orders.date declares a relationship to a model version, `ref()` with "
+    "`v=` or `version=`, which this package does not read; ignored"
+)
+#: The note a relationship to a model in another package or project gets, whole.
+A_PACKAGE = (
+    "fact_orders.date declares a relationship to a model in another package or "
+    "project, `ref()` with two names, a form this package does not read; ignored"
+)
+
+
+class TestARelationshipToARefFormNotRead:
+    """#251, under #250's rulings 2.8, 3.4 and 3.5: a `relationships` test
+    whose `to:` is `ref()` with a package or a version read as no join, with
+    the note that it names no resolvable model and column, although it names
+    one in a form this package does not read. It still reads no join, and the
+    note names the form.
+
+    **The versioned arms hold a difference kept on purpose** (ruling 3.4):
+    exmergo-dex-core's schema-YAML reader reads `ref('dim_date', v=2)` as a
+    join to `dim_date.v2` (read at exmergo/dex `v1.19.4`), and this reads
+    none. A change that reads a join from it goes red here. dbt spells the
+    version `v=` and `version=`, so each has an arm.
+
+    The targets this does not touch keep what they read: a one-argument
+    `ref()` and a `source()` read their joins with no note
+    (`TestARelationshipToABareName` and `TestARelationshipToASource`), and a
+    bare name keeps the note `UNRESOLVED` holds.
+    """
+
+    @pytest.mark.parametrize(
+        ("target", "note"),
+        [
+            pytest.param("ref('my_package', 'dim_date')", A_PACKAGE, id="package"),
+            pytest.param("ref('dim_date', v=2)", A_VERSION, id="version-v"),
+            pytest.param("ref('dim_date', version=2)", A_VERSION, id="version-version"),
+        ],
+    )
+    def test_the_form_reads_no_join_and_its_note_names_it(self, target, note):
+        declarations = a_project(
+            declaration_sources={"f": a_relationship_to(f'"{target}"', "arguments")}
+        ).declarations()
+        assert declarations.declared_joins == ()
+        assert declarations.notes == (note,)
+
+
+#: dbt's newer semantic-layer spelling, as #250's reading for decision 2
+#: (comment 7531643004) wrote it from dbt's page *Migrate to the latest YAML
+#: spec*: the content `a_semantic_definition()` writes, with the semantic
+#: model nested under its model and the metric under the model too.
+NEWER_SEMANTICS = """\
+models:
+  - name: mart_revenue
+    semantic_model:
+      enabled: true
+    agg_time_dimension: date
+    columns:
+      - name: date
+        granularity: day
+        dimension:
+          type: time
+      - name: provider
+        dimension:
+          type: categorical
+    metrics:
+      - name: daily_revenue
+        type: simple
+        agg: sum
+        expr: daily_revenue_net
+"""
+
+#: A top-level metric in the newer spelling: its inputs on the metric, and no
+#: `type_params:`.
+A_NEWER_METRIC = """\
+metrics:
+  - name: daily_revenue
+    type: simple
+    agg: sum
+    expr: daily_revenue_net
+"""
+
+
+def newer_spelling_note(marks: str) -> str:
+    return (
+        f"semantic file 's' is written in dbt's newer semantic-layer spelling ({marks}), "
+        "a form not read yet; this package reads the older one, a top-level "
+        "`semantic_models:` and a metric's `type_params:`"
+    )
+
+
+class TestDbtsNewerSemanticSpelling:
+    """#251, under #250's rulings 2.8 and 3.6: a file in dbt's newer
+    semantic-layer spelling read as no semantic model and no metric, with no
+    note. It reads the same, with one note naming the spelling as a form not
+    read yet. What it reads does not change, so a top-level metric written in
+    it still reads, with no measure.
+
+    The quiet arm is the file `a_semantic_definition()` writes, in the older
+    spelling: one semantic model, one metric, and no note.
+    """
+
+    def test_a_models_semantic_model_and_metrics_read_as_nothing_with_one_note(self):
+        declarations = a_project(semantic_sources={"s": NEWER_SEMANTICS}).declarations()
+        assert declarations.semantic_models == ()
+        assert declarations.metrics == ()
+        assert declarations.notes == (
+            newer_spelling_note("a model's `semantic_model:`, a model's `metrics:`"),
+        )
+
+    def test_a_metric_with_no_type_params_reads_with_no_measure_and_a_note(self):
+        declarations = a_project(semantic_sources={"s": A_NEWER_METRIC}).declarations()
+        assert [(m.name, m.measure) for m in declarations.metrics] == [("daily_revenue", None)]
+        assert declarations.notes == (newer_spelling_note("a metric with no `type_params:`"),)
+
+    def test_the_older_spelling_gives_no_note(self):
+        declarations = a_project(
+            semantic_sources={"s": a_semantic_definition()}
+        ).declarations()
+        assert [m.name for m in declarations.semantic_models] == ["mart_revenue"]
+        assert [m.name for m in declarations.metrics] == ["daily_revenue"]
         assert declarations.notes == ()
 
 
