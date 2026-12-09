@@ -143,13 +143,8 @@ def fact_sales() -> None:
 all_assets = [dim_date, fact_sales]
 '''
 
-# The declarations below write a test's inputs under `arguments:`, as dbt
-# asks, and list tests under `tests:`, dbt's older key, not `data_tests:`, its
-# current one. The engine CI runs this walk against, exmergo-dex-core 1.8.0,
-# has `maintain reconcile` miss a test listed under `data_tests:` (it follows
-# that spelling from 1.10.0), so leg 6 would propose a `unique` already
-# declared. They move to `data_tests:` with the tested pin (#253, comment
-# 7536887265).
+# The declarations below write dbt's current spelling: tests listed under
+# `data_tests:`, and a test's inputs under `arguments:` (#250, ruling 4.3).
 
 #: `date_key` is the grain and only `not_null` is declared, so a break in
 #: uniqueness fails no build today. That gap is what reconcile proposes to close,
@@ -159,7 +154,7 @@ models:
   - name: dim_date
     columns:
       - name: date_key
-        tests:
+        data_tests:
           - not_null
 """
 
@@ -172,11 +167,11 @@ models:
   - name: fact_sales
     columns:
       - name: sale_id
-        tests:
+        data_tests:
           - unique
           - not_null
       - name: date_key
-        tests:
+        data_tests:
           - relationships:
               arguments:
                 to: ref('dim_date')
@@ -240,7 +235,7 @@ metrics:
 DIM_DATE_COMPOSITE_YML = """\
 models:
   - name: dim_date
-    tests:
+    data_tests:
       - unique_combination_of_columns:
           arguments:
             combination_of_columns:
@@ -248,7 +243,7 @@ models:
               - day_name
     columns:
       - name: date_key
-        tests:
+        data_tests:
           - not_null
           - unique
 """
@@ -260,7 +255,7 @@ models:
 FACT_SALES_COMPOSITE_YML = """\
 models:
   - name: fact_sales
-    tests:
+    data_tests:
       - unique_combination_of_columns:
           arguments:
             combination_of_columns:
@@ -268,10 +263,10 @@ models:
               - date_key
     columns:
       - name: sale_id
-        tests:
+        data_tests:
           - not_null
       - name: date_key
-        tests:
+        data_tests:
           - relationships:
               arguments:
                 to: ref('dim_date')
