@@ -3001,6 +3001,10 @@ RULED_131_D = (
 RULED_3_4 = "#250, ruling 3.4: a versioned ref() is kept, documented (comment 7532146150)"
 RULED_3_5 = "#250, ruling 3.5: a package ref() reads no join here (comment 7532146150)"
 RULED_5_6 = "#250, ruling 5.6: not_null is kept, documented (comment 7532648506)"
+RULED_251_1 = (
+    "#251's ruling, item 1: a one-argument ref() of a versioned model is kept, "
+    "for the reason ruling 3.4 keeps the versioned form (comment 7564707894)"
+)
 
 
 def _key(*columns: str) -> tuple:
@@ -3051,7 +3055,8 @@ def _theirs(tmp_path: pathlib.Path, text: str) -> collections.Counter:
 
 
 def _case(case_id: str, body: str, kept: _Kept | None = None):
-    """One declaration file declaring the model `m`, `body` being its entry."""
+    """One declaration file declaring the model `m` first, `body` being its
+    entry and any model entry after it."""
 
     text = "version: 2\n\nmodels:\n  - name: m\n" + body.lstrip("\n")
     return pytest.param(text, kept, id=case_id)
@@ -3215,6 +3220,26 @@ PARITY_CASES = [
                 to: ref('my_package', 'customers')
                 field: id
 """, _Kept(RULED_3_5, theirs=(_join("d", "my_package", "id"),))),
+    # A one-argument ref() of a model declared with versions:, #251's ruling.
+    # The reader reads the label of its latest_version; this package reads
+    # the model's name.
+    _case("ref_latest_version", """
+    columns:
+      - name: d
+        data_tests:
+          - relationships:
+              to: ref('customers')
+              field: id
+  - name: customers
+    latest_version: 2
+    versions:
+      - v: 1
+      - v: 2
+""", _Kept(
+        RULED_251_1,
+        ours=(_join("d", "customers", "id"),),
+        theirs=(_join("d", "customers.v2", "id"),),
+    )),
     # not_null, ruling 5.6: #131's h1_not_null. The reader reads a key on a
     # column declaring only not_null; this package reads none.
     _case("h1_not_null", """
