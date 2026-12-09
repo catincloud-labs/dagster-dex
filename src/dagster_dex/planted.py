@@ -164,15 +164,18 @@ _TEST_KEYS = ("tests", "data_tests")
 
 
 def _declarations_rewritten(
-    project: DagsterProject, rewrite: Callable[[dict[str, Any]], None]
+    project: DagsterProject, rewrite: Callable[[dict[str, Any]], bool]
 ) -> ProjectDeclarations:
     """``project``'s declarations, parsed from its declaration files with
     ``rewrite`` applied to every model and column entry first.
 
-    A file that is not readable YAML is passed through as it is, so the
-    format's own note for it still appears. The rewritten text is used for the
-    one parse :meth:`DagsterProject.declarations` memoizes, and the text the
-    project was built from is put back after it.
+    Only a file in which ``rewrite`` dropped something is re-written, so every
+    other file is parsed from the text the project was built from, and the
+    defect reaches nothing but the spelling it is built to miss. A file that
+    is not readable YAML is passed through as it is, so the format's own note
+    for it still appears. The rewritten text is used for the one parse
+    :meth:`DagsterProject.declarations` memoizes, and the text the project
+    was built from is put back after it.
     """
 
     held = project._declaration_sources
@@ -185,40 +188,43 @@ def _declarations_rewritten(
         project._declaration_sources = held
 
 
-def _rewritten(text: str, rewrite: Callable[[dict[str, Any]], None]) -> str:
+def _rewritten(text: str, rewrite: Callable[[dict[str, Any]], bool]) -> str:
     try:
         document = yaml.safe_load(text)
     except yaml.YAMLError:
         return text
     if not isinstance(document, dict):
         return text
+    entries: list[dict[str, Any]] = []
     for model in document.get("models") or []:
-        if not isinstance(model, dict):
-            continue
-        rewrite(model)
-        for column in model.get("columns") or []:
-            if isinstance(column, dict):
-                rewrite(column)
-    return str(yaml.safe_dump(document, sort_keys=False))
+        if isinstance(model, dict):
+            entries.append(model)
+            entries.extend(c for c in model.get("columns") or [] if isinstance(c, dict))
+    dropped = [rewrite(entry) for entry in entries]
+    return str(yaml.safe_dump(document, sort_keys=False)) if any(dropped) else text
 
 
-def _drop_data_tests(entry: dict[str, Any]) -> None:
+def _drop_data_tests(entry: dict[str, Any]) -> bool:
+    if "data_tests" not in entry:
+        return False
     # The planted defect: the entry's `data_tests:` is never read.
-    entry.pop("data_tests", None)
+    del entry["data_tests"]
+    return True
 
 
-def _drop_arguments(entry: dict[str, Any]) -> None:
+def _drop_arguments(entry: dict[str, Any]) -> bool:
+    tests: list[dict[str, Any]] = []
     for key in _TEST_KEYS:
-        tests = entry.get(key)
-        for test in tests if isinstance(tests, list) else []:
-            if not isinstance(test, dict):
-                continue
-            # The planted defect: a test's `arguments:` is never read, whether
-            # the test is named by its one key or by `test_name:`.
-            test.pop("arguments", None)
-            for payload in test.values():
-                if isinstance(payload, dict):
-                    payload.pop("arguments", None)
+        listed = entry.get(key)
+        tests.extend(t for t in (listed if isinstance(listed, list) else []) if isinstance(t, dict))
+    # A test's inputs sit in its mapping when it is named by `test_name:`, and
+    # one level down when it is named by its one key.
+    holders = tests + [p for t in tests for p in t.values() if isinstance(p, dict)]
+    holding = [h for h in holders if "arguments" in h]
+    for holder in holding:
+        # The planted defect: a test's `arguments:` is never read.
+        del holder["arguments"]
+    return bool(holding)
 
 
 class ConfirmBlindProject(EditableDagsterProject):

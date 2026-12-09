@@ -265,10 +265,14 @@ docstring. One builder default, `a_join_declaration`'s, is held too, and why
 is in the
 `dagster_dex.conformance.ProjectSourceContract.test_a_join_keeps_the_two_sides_apart_when_they_are_named_differently`
 docstring. So is the spelling every builder's default writes, dbt's older
-one: `tests:`, with a test's inputs beside its name. dbt's current spelling,
-`data_tests:` and a test's inputs under `arguments:`, is written by the
-builders' keyword arguments `data_tests` and `arguments`, and the contract's
-cases for it use them. The seam has followed semantic versioning since 1.0.0
+one: `tests:`, with a test's inputs beside its name. What holds it is the
+calibration in `tests/test_conformance.py`: if a default moved to the current
+spelling, `DataTestsBlindProject` or `ArgumentsBlindProject` would fail cases
+beyond its own, and the calibration reads red. dbt's current spelling is
+written by the builders' keyword arguments: `data_tests`, for `data_tests:`,
+on every builder, and `arguments`, for a test's inputs under `arguments:`, on
+the two builders whose test has inputs. The contract's cases for that
+spelling use them. The seam has followed semantic versioning since 1.0.0
 ([README, *Status*](../../README.md#status)), so pin the major.
 
 ### A worked example

@@ -133,13 +133,18 @@ def a_composite_key_declaration(
     and the defaults write what this builder always wrote.
     """
 
-    inputs = ["combination_of_columns:", *(f"  - {c}" for c in columns)]
+    # The list is joined and closed by one line feed whatever it holds, as it
+    # always was, so an empty `columns` writes the same bytes it always did.
+    indent = " " * (12 if arguments else 10)
+    nested = "          arguments:\n" if arguments else ""
+    listed = "\n".join(f"{indent}  - {c}" for c in columns)
     return (
         "models:\n"
         f"  - name: {model}\n"
         f"    {_tests_key(data_tests)}:\n"
         "      - unique_combination_of_columns:\n"
-        f"{_test_inputs(inputs, 10, arguments=arguments)}"
+        f"{nested}{indent}combination_of_columns:\n"
+        f"{listed}\n"
     )
 
 
