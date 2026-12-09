@@ -189,10 +189,11 @@ def test_the_contract_file_still_carries_the_marker():
 
 
 def test_the_marker_is_registered():
-    """An unregistered marker is a warning, not an error, so it would go unread.
+    """The marker the guard keys on is registered.
 
-    Registering it also means `--strict-markers` stays available as an option
-    later without this being the thing that breaks.
+    `--strict-markers` in `pyproject.toml` makes a used, unregistered marker an
+    error (#249, ruling 5.2), so this registration is what lets the contract
+    file carrying the marker be collected at all.
     """
 
     import tomllib
