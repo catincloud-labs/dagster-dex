@@ -385,19 +385,17 @@ models:
         tests: [unique]
 """
 
-#: In a second file, so both keys reach verify: `dim_store`'s composite is
+#: In a second file, and both keys reach verify: `dim_store`'s composite is
 #: then skipped by verify's priority rule (a model with a single-column unique
 #: test has its composite unchecked). `region` repeats, so that key fails.
 BOTH_ON_DIM_STORE = {**VERIFY_DECLARATIONS, "dim_store_region.yml": REGION_UNIQUE}
 
-#: The same two keys in ONE entry, where this package's parser keeps the
-#: composite, drops the single-column key, and says so in a note that names
-#: `dim_store`'s grain. Verify copies the note into its warnings.
-BOTH_IN_ONE_ENTRY = {
+#: `dim_store`'s composite alone, in an entry that also declares an empty
+#: `data_tests:`, so this package's parser notes the entry by the model's
+#: name. Verify copies the note into its warnings.
+BOTH_SPELLINGS_ON_DIM_STORE = {
     **VERIFY_DECLARATIONS,
-    "dim_store.yml": VERIFY_DECLARATIONS["dim_store.yml"].replace(
-        "    tests:\n", "    columns:\n      - name: region\n        tests: [unique]\n    tests:\n"
-    ),
+    "dim_store.yml": VERIFY_DECLARATIONS["dim_store.yml"] + "    data_tests: []\n",
 }
 
 #: `fact_orders` declares a key on a column its table does not have.
@@ -471,17 +469,20 @@ class TestUnmeasuredNeverPasses:
         assert "grain plan" in unmeasured(results_by_name["declared_key__region__store_code"])
         assert state(results_by_name["declared_key__region"]) == (True, False)
 
-    def test_this_packages_own_note_on_a_grain_does_not_unmeasure_it(
+    def test_this_packages_own_note_naming_a_model_does_not_unmeasure_it(
         self, tmp_path: Any, violated: bool
     ) -> None:
-        """The quiet arm of the test above. One entry declaring both keeps the
-        composite alone, so verify judges it; the parser's note naming
-        `dim_store`'s grain reaches verify's warnings and must not read as
-        verify saying it skipped the model."""
+        """The quiet arm of the test above. `dim_store` declares its composite
+        alone, so verify judges it; the parser's note naming `dim_store`
+        reaches verify's warnings and must not read as verify saying it
+        skipped the model."""
 
         root = warehouse(tmp_path, violated=violated)
-        project = project_of(PLACED_ASSETS, BOTH_IN_ONE_ENTRY)
-        assert any("the composite wins" in note for note in project.declarations().notes)
+        project = project_of(PLACED_ASSETS, BOTH_SPELLINGS_ON_DIM_STORE)
+        assert any(
+            note.startswith("'dim_store' declares both `tests` and `data_tests`")
+            for note in project.declarations().notes
+        )
         checks = build_declaration_checks(project, asset_keys(PLACED_ASSETS), repo_root=root)
 
         results, _ = run(checks)
