@@ -1070,3 +1070,141 @@ control's arms and a contract's stated refusals are counted by clause.
     new entries may use real sub-headings again.
 - **Never put a number in a document that something else can change.** A test
   count, an export count, a timing - cite the command instead.
+
+## Registries
+
+How this repository keeps its registries. Each rule below was ruled on #249
+and links to its ruling, which holds the reasoning; nothing here restates it.
+The builds the rulings owe are sub-issues of #249, and some have not landed.
+
+### What a registry is
+
+Ruled by [decision 1](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7529752072)
+and [rulings 1.1 to 1.4](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7529866516).
+The census below sorts by it ([ruling 8.3](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7535743083)).
+
+- **A registry is a list, a value or a table, kept by hand, that states a fact
+  about the package, its tree, or an interface it depends on.** That includes
+  another tool's vocabulary copied here, and a single value a user sees or
+  writes.
+  - Facts stated in a file whose format a consumer sets (`pyproject.toml`, the
+    workflows, `.github/allowed_signers`, `.github/CODEOWNERS`,
+    `.github/dependabot.yml`) are registries. Those files keep the format
+    their consumers set, and nothing is moved out of them for its format's
+    sake (1.1).
+  - A set of values a check requires the tree's files to use is a vocabulary
+    of the tree, and a registry (1.2).
+  - A name one file sets and another reads, such as an environment variable,
+    is a registry held as copies (1.3).
+- **What does not count, and what governs it instead:** a check's own
+  recognition rules and filing conventions, by that check's calibration, or,
+  where its row in *Where each guard's red arm lives*
+  (`docs/design/verification.md`) says so, by failing closed (1.4);
+  dataclass defaults and enum members, by the type check, the coding standard
+  and semantic versioning; test inputs, fixtures, accumulators and stand-ins,
+  by *Tests merged to main*; and dated measurements, by the dated-reading
+  rule.
+- **Whom the registries serve first:** end users, in this order: someone
+  using the package on their own Dagster project, then someone choosing an
+  engine release, then someone implementing a format. Contributors and
+  maintainers come second.
+
+### Where a registry lives: the form follows the reader
+
+Ruled by [decision 2](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534151913),
+[rulings 2.4 to 2.6](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534261420)
+and [rulings 2.7 to 2.9](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534334428).
+
+- **A registry the package's own code reads stays a Python constant in
+  `src/`.**
+- **A registry an end user meets and the package's own code does not read,
+  other than a table in the document that explains it or a document's own
+  header, moves into a YAML file in `registries/`,** at the top of the tree,
+  one file per subject. Tests may read it.
+- **A registry only contributors and maintainers meet stays as it is:** a
+  Python constant beside the test or script that reads it, or a Markdown
+  table. A constant in an example stays in the example that reads it (2.6).
+- **No registry file ships in the wheel or the sdist.**
+- **A statement of a fact whose home is elsewhere, in prose or in a table, is
+  a copy** (2.8). It takes no form of its own, and is held as *Copies* below
+  says.
+
+### How a registry reaches its readers
+
+Ruled by [decision 3](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534446033)
+and [rulings 3.5 and 3.6](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534507755).
+
+- **By a link to its home, or by a table a test holds equal to its home. No
+  table is generated.**
+- A link from `README.md` into this repository names `main`, not a release
+  (3.6), and ruling 3.5 has the link check in `tests/test_design_docs.py`
+  read it.
+
+### A registry file's shape
+
+Ruled by [decision 4](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534627375).
+
+- **The test that loads a registry file checks its shape with plain
+  assertions:** the fields each entry must carry, their types, and no field
+  the reader does not know, so a misspelled field name is refused. The
+  expected fields live in the test.
+- **The loader refuses a repeated key,** wherever it appears in a registry
+  file, and every test that reads a registry file uses that loader.
+
+### Compared with its source
+
+Ruled by [decision 5](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534739194)
+and [ruling 5.5](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534790554).
+
+- **Each hand-declared list is compared with its source by a test in a step
+  that can read the source, in every direction in which a wrong entry would go
+  unseen.** A direction in which the code fails closed counts as governed.
+- **Where no step can read the source, the registry says who reads it,
+  against what, and when.**
+- In a table in a document, a row that names something a program can list (a
+  job, a workflow, a class, a symbol) is compared both ways with what its
+  document's `Describes` names; a cell in prose is read by a person in the
+  change that touches the row's subject (5.4, 5.5).
+- dbt's spelling is compared under #250, not under this section (5.1).
+
+### A field that classifies
+
+Ruled by [decision 6](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534844452).
+
+- **A field that classifies takes a fixed set of values that a test
+  enforces.** The set has one home, the test; another statement of it is a
+  copy. In a file in `registries/`, the set is held in that file's shape check
+  (6.3).
+
+### Copies
+
+Ruled by [decision 7](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534934487)
+and [rulings 7.13 to 7.16](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7535743083).
+
+- **Each registry has one home, and each other statement of it is held equal
+  to the home by a test, kept independent on purpose with a comment beside it
+  saying why, or removed in favour of reading the home.**
+- **A value that moves, such as a version or a pin, is held by counting where
+  it appears,** as `EXPECTED` in `tests/test_pin_coherence.py` does, not by a
+  test that writes it down again. Each pin so counted is also held to one
+  version across its sites (7.13).
+- **A count written as a word in prose is removed:** the sentence is reworded
+  to name the set without its size. Other counts in prose meet *Conventions*'
+  rule against a number something else can change when their sentence is next
+  touched, with no sweep (7.16).
+
+### The census
+
+Ruled by [ruling 8.2](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534978599).
+
+```bash
+python scripts/registry_census.py
+```
+
+**The author of a change that adds, moves or copies a registry runs it and
+quotes what it prints in the pull request.** It prints candidates, each read a
+superset, and which of them are registries is the author's reading, by *What a
+registry is* above. It reads the files git tracks, writes nothing, and ends
+every run with what it does not see, so a quote carries its own limits. It
+keeps no list of where each registry lives, and nothing fails on a registry it
+finds unplaced: ruling 8.2 did not take that test.
