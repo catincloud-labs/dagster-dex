@@ -296,7 +296,7 @@ def _swap(texts: dict[str, str], path: str, old: str, new: str) -> dict[str, str
             "REPRINT_FROM in tests/test_dex_bridge.py = (1, 6) is named by no entry", id="a constant with no entry",
         ),
         pytest.param(
-            lambda t: _swap(t, "tests/test_dex_bridge.py", "PARITY_FROM = (1, 19, 4)", "PARITIES_FROM = (1, 19, 4)"),
+            lambda t: _swap(t, "tests/test_dex_bridge.py", "PARITY_FROM = (1, 19, 5)", "PARITIES_FROM = (1, 19, 5)"),
             "reader_parity_marks names PARITY_FROM in tests/test_dex_bridge.py, which does not define it", id="an entry naming no constant",
         ),
         pytest.param(

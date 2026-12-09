@@ -43,9 +43,10 @@ _SOURCE = re.compile(r"source\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]([^'\"]+)['\"]\
 #: never read (#250, ruling 3.4). See :func:`_relationship_target`.
 _REF_VERSION = re.compile(r"ref\((?:\s*['\"][^'\"]+['\"]\s*,){1,2}\s*(?:v|version)\s*=")
 #: ``ref('my_package', 'dim_date')``: a second quoted name, so the first names
-#: a package or project. Recognised to name it in a note, and never read
-#: (#250, ruling 3.5).
-_REF_PACKAGE = re.compile(r"ref\(\s*['\"][^'\"]+['\"]\s*,\s*['\"]")
+#: a package or project and the second the model, which is the join's target
+#: (#294, under #250's ruling 3.1). It wants a ``)`` after the model's name, so
+#: a version after it is left to ``_REF_VERSION``.
+_REF_PACKAGE = re.compile(r"ref\(\s*['\"][^'\"]+['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\)")
 #: A bare column reference, and nothing looser. Anything with an operator, a call,
 #: a dotted path or a quote is an expression, and an expression handed to a
 #: consumer expecting a column name is a fabricated reference. See
@@ -83,9 +84,10 @@ def _referenced_model(text: object) -> str | None:
 
 def _relationship_target(text: object) -> str | None:
     """A ``relationships`` test's ``to:``: ``ref('dim_date')`` -> ``dim_date``,
-    and ``source('erp', 'calendar')`` -> ``erp.calendar``.
+    ``ref('my_package', 'dim_date')`` -> ``dim_date``, and
+    ``source('erp', 'calendar')`` -> ``erp.calendar``.
 
-    These two forms are read as exmergo-dex-core's schema-YAML reader reads
+    These forms are read as exmergo-dex-core's schema-YAML reader reads
     them (``_parse_relation_ref`` in ``exmergo_dex_core/dbt_project.py``,
     read in 1.15.2), which the owner ruled on #131:
 
@@ -98,23 +100,29 @@ def _relationship_target(text: object) -> str | None:
       ``to: dim_date`` as a join to ``dim_date`` through
       :func:`_referenced_model`, which a semantic model's ``model:`` still
       uses.
+    - **A package or project names a namespace, not a target.**
+      ``ref('my_package', 'dim_date')`` is a join to ``dim_date``, the model,
+      as dbt means it and as that reader reads it from exmergo-dex-core
+      1.19.5, which carries the change asked for in exmergo/dex#1789. The
+      owner ruled it aligned here on #294 (comment 7569567988); below 1.19.5
+      that reader joins to ``my_package``.
 
     Anything else is ``None``, and the caller notes it. That includes a
-    ``ref()`` with a second argument, since ``_REF`` wants a ``)`` after the
-    first. The two such forms dbt documents get a note naming the form, from
+    ``ref()`` with a version, since ``_REF`` and ``_REF_PACKAGE`` want a ``)``
+    after the model's name. The version gets a note naming the form, from
     :func:`_unread_ref_form`, where any other target gets the note that it
     names no resolvable model (#250, ruling 2.8). That reader, read at
-    exmergo/dex ``v1.19.4`` (``0c87baa9``) on 2026-12-09, takes an optional
-    ``v=`` or ``version=`` after the first argument and wants no ``)``:
+    exmergo/dex ``v1.19.4`` (``0c87baa9``) on 2026-12-09 and again in the
+    1.19.5 wheel the same day, takes an optional ``v=`` or ``version=`` after
+    the model's name and wants no ``)``:
 
     - **A model version, ``ref('dim_date', v=2)``, is a difference kept on
       purpose** (#250, ruling 3.4). That reader reads it as dbt does, a join
       to the version's label ``dim_date.v2``. This reads no join: nothing in
       this package handles a model's version, so ``dim_date.v2`` would name
-      no model its graph builds. ``tests/test_project.py`` holds it.
-    - **A package or project, ``ref('my_package', 'dim_date')``,** is read
-      there as a join to ``my_package``, which is not what dbt means. This
-      reads no join while exmergo/dex is asked (#250, ruling 3.5).
+      no model its graph builds. A package's name before the model's does
+      not change that: ``ref('my_package', 'dim_date', v=2)`` reads no join
+      either. ``tests/test_project.py`` holds both.
     - **A one-argument ``ref()`` of a model declared with ``versions:`` is a
       difference kept on purpose too** (#251, comment 7564707894). That
       reader resolves it to the label of the version an unversioned
@@ -124,7 +132,7 @@ def _relationship_target(text: object) -> str | None:
 
     if not isinstance(text, str):
         return None
-    ref = _REF.search(text)
+    ref = _REF.search(text) or _REF_PACKAGE.search(text)
     if ref:
         return ref.group(1)
     source = _SOURCE.search(text)
@@ -133,23 +141,18 @@ def _relationship_target(text: object) -> str | None:
 
 def _unread_ref_form(text: object) -> str | None:
     """Which of ``ref()``'s unread forms a ``to:`` is written in, as the
-    words a note names it by, or ``None`` when it is neither.
+    words a note names it by, or ``None`` when it is not one.
 
-    A version is named first, so ``ref('my_package', 'dim_date', v=2)`` is
-    noted as a model version: it names one whatever package it names.
-    Recognising a form here is not reading it; :func:`_relationship_target`
-    still reads no join from either.
+    One form is unread: a model version, with or without a package's name
+    before the model's, so ``ref('my_package', 'dim_date', v=2)`` is noted
+    as a model version. Recognising the form here is not reading it;
+    :func:`_relationship_target` still reads no join from it.
     """
 
     if not isinstance(text, str):
         return None
     if _REF_VERSION.search(text):
         return "a model version, `ref()` with `v=` or `version=`, which this package does not read"
-    if _REF_PACKAGE.search(text):
-        return (
-            "a model in another package or project, `ref()` with two names, "
-            "a form this package does not read"
-        )
     return None
 
 
@@ -440,7 +443,7 @@ def _relationship_join(
     """The join a ``relationships`` test on ``model.column`` declares, read
     from its inputs, or ``None`` with a note.
 
-    A ``to:`` in one of ``ref()``'s unread forms is noted by its form
+    A ``to:`` in ``ref()``'s unread form is noted by its form
     (:func:`_unread_ref_form`). Any other target this does not read, or a
     missing ``field``, is noted as naming no resolvable model and column.
     """
