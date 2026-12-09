@@ -28,7 +28,9 @@ this release. **The `[dex]` extra is `~=1.10`, from
 `~=1.8`:** a consumer held on exmergo-dex-core 1.8.x or 1.9.x stays on
 dagster-dex 1.4.x, which was tested against those engines at its release,
 and one on 1.10.0 or later loses nothing. A consumer without the `[dex]` extra sees no difference
-from the floor. Nothing else 1.4.0 offered is withdrawn. **`from
+from the floor. **The parser's note for a package `ref()`, which 1.4.0
+added, is withdrawn,** and a file declaring one gives one more join, with
+or without the extra (*Fixed*). Nothing else 1.4.0 offered is withdrawn. **`from
 dagster_dex.dex import *` now also brings in `GRAIN_COVERAGE_FROM`,** the
 first exmergo-dex-core release whose `maintain verify` result carries
 `grain_coverage`, as a version tuple. A module that star-imports

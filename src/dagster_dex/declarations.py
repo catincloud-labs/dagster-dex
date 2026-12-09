@@ -88,8 +88,9 @@ def _relationship_target(text: object) -> str | None:
     ``source('erp', 'calendar')`` -> ``erp.calendar``.
 
     These forms are read as exmergo-dex-core's schema-YAML reader reads
-    them (``_parse_relation_ref`` in ``exmergo_dex_core/dbt_project.py``,
-    read in 1.15.2), which the owner ruled on #131:
+    them (``_parse_relation_ref`` in ``exmergo_dex_core/dbt_project.py``).
+    The first two were read in 1.15.2, which the owner ruled on #131, and
+    the third in 1.19.5, which the owner ruled on #294:
 
     - **A source is a target, named ``<source>.<table>``**, the name that
       reader gives it. So the join's ``to_model`` names a source, not a model
