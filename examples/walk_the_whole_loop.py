@@ -656,7 +656,7 @@ def main() -> int:  # noqa: C901 -- one walk, its legs in the order the README p
                 baseline["grain_baseline_count"],
                 snapshot["data"]["transform_layer"]["model_count"],
                 snapshot["data"]["transform_layer"]["source_count"],
-                snapshot["data"]["semantic_layer"]["metric_count"],
+                semantic_layer.get("metric_count"),
             )
         ):
             return report()
