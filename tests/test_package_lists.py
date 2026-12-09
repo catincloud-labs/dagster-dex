@@ -15,7 +15,9 @@ them are here:
   `__init__`; and, in `__init__` alone, a name imported from a module of the
   package, which that module's own `__all__` must list. A module with no
   `__all__` exports every public name by definition, so it has nothing to
-  compare. The load-time check at the foot of each module holds only that a
+  compare. A module that binds `__all__` in a form this cannot read, more
+  than once or as anything but a literal list, is refused rather than read as
+  having none. The load-time check at the foot of each module holds only that a
   listed name is defined.
 - **`checks._METADATA_KEYS`, both ways, with the constants in `checks.py`
   whose values begin `dagster_dex/`.** Its load-time check holds the keys
@@ -102,7 +104,7 @@ def _read(module: str) -> tuple[set[str], dict[str, str | None], list[str] | Non
     tree = ast.parse((PACKAGE / f"{module}.py").read_text(encoding="utf-8"))
     defined: set[str] = set()
     imported: dict[str, str | None] = {}
-    listed: list[str] | None = None
+    bindings: list[ast.stmt] = []
     for node in _top_level(tree):
         if isinstance(node, ast.ImportFrom):
             sibling = node.module if node.level == 1 else None
@@ -110,10 +112,34 @@ def _read(module: str) -> tuple[set[str], dict[str, str | None], list[str] | Non
         elif isinstance(node, ast.Import):
             imported.update({(alias.asname or alias.name).split(".")[0]: None for alias in node.names})
         names = _bound(node)
-        if "__all__" in names and isinstance(node, ast.Assign):
-            listed = list(ast.literal_eval(node.value))
+        if "__all__" in names:
+            bindings.append(node)
         defined |= names - {"__all__"}
-    return defined, imported, listed
+    return defined, imported, _listed(module, bindings)
+
+
+def _listed(module: str, bindings: list[ast.stmt]) -> list[str] | None:
+    """The names `__all__` lists, read from its one binding, or ``None`` for
+    a module that binds none.
+
+    Any other form is refused rather than read as no `__all__`: a module
+    whose list this cannot read would otherwise leave the comparison while
+    looking compared.
+    """
+
+    if not bindings:
+        return None
+    (node, *rest) = bindings
+    value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
+    if rest or value is None:
+        pytest.fail(
+            f"dagster_dex.{module} binds __all__ other than once, by a plain or "
+            f"annotated assignment of a literal list, so its names cannot be read here"
+        )
+    try:
+        return [str(name) for name in ast.literal_eval(value)]
+    except ValueError:
+        pytest.fail(f"dagster_dex.{module}'s __all__ is not a literal list, so it cannot be read here")
 
 
 def _sibling_all(module: str) -> set[str]:

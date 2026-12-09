@@ -26,7 +26,9 @@ first exmergo-dex-core release whose `maintain verify` result carries
 `grain_coverage`, as a version tuple. A module that star-imports
 `dagster_dex.dex` after binding a name `GRAIN_COVERAGE_FROM` of its own has
 that name replaced. A consumer that imports it by name sees no difference:
-it has been importable by name since 1.2.0.
+it has been importable by name since 1.2.0. **Code that relies on the star
+import bringing it in pins the minor that carries this entry,** since
+`~=1.0` and `~=1.4` also admit 1.4.0, which does not list it.
 
 **Why this is a minor and not 2.0.** One name is added to one `__all__`, and
 none is removed. Making `GRAIN_COVERAGE_FROM` private instead would have
