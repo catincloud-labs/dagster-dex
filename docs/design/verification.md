@@ -27,7 +27,7 @@
   at `8208278`; the guard table re-read 2026-12-09 at `61b54f8`; the
   sections the daily run against dbt's newest touches written 2026-12-09 on
   #278's branch, read against `main` at `b994a0e`; the sections the parity
-  check touches written 2026-12-09 on #PARITY_PR's branch, read against `main`
+  check touches written 2026-12-09 on #283's branch, read against `main`
   at `961fe6d`
 
 This page describes how the package's claims are checked today: which job
@@ -769,7 +769,7 @@ and its red arms are not read here.
 | Upstream contract coverage guard | Fired for 1.9.0 and 1.11.0 | recorded, #64 and #86 |
 | `scripts/file_upstream_red.py` | `tests/test_file_upstream_red.py`; two forced reds | standing, and recorded |
 | `dbt newest`, and the schema-fetch arm of `upstream main` | The resolver and `FetchFailed` in `tests/test_dbt_spelling.py`; four forced reds measured on a desk (2026-12-09), their dispatches owed | standing, and recorded, #257 |
-| Parity with exmergo-dex-core's reader, in `tests/test_dex_bridge.py` | Each kept difference aligned in turn, each parser branch the cases read deleted, and the marks ignored, against 1.19.4 (2026-12-09) | recorded, #PARITY_PR |
+| Parity with exmergo-dex-core's reader, in `tests/test_dex_bridge.py` | Each kept difference aligned in turn, each parser branch the cases read deleted, and the marks ignored, against 1.19.4 (2026-12-09) | recorded, #283 |
 | dex-core's write contracts | The seven mutations above, at both ends of the range | recorded, here |
 | Read-path driver | None found | none |
 | Write-path driver | Pre-write-tier tree and four mutations | recorded, #25; re-run here |
