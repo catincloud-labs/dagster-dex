@@ -144,9 +144,11 @@ class TestDeclarations:
         key = next(k for k in declarations.declared_keys if k.model == "fact_orders")
         assert key.columns == ("date", "provider", "product_id", "order_type")
 
-    def test_a_composite_declaration_beats_a_single_column_one_and_says_so(self):
-        """Both statements in one file is a real authoring conflict. Picking
-        one silently would hide it."""
+    def test_a_composite_key_and_a_column_unique_are_both_read(self):
+        """#131's (g1): a composite key and a column-level `unique` on one
+        model read as the composite alone, with a note that it won. dbt runs
+        both tests and exmergo-dex-core's schema-YAML reader reads both, and
+        the owner ruled this aligned (#250, ruling 5.5): two keys, no note."""
 
         both = (
             "models:\n"
@@ -157,14 +159,14 @@ class TestDeclarations:
             "            - date\n"
             "            - provider\n"
             "    columns:\n"
-            "      - name: date\n"
+            "      - name: order_id\n"
             "        tests:\n"
             "          - unique\n"
         )
         declarations = a_project(declaration_sources={"f": both}).declarations()
         keys = [k for k in declarations.declared_keys if k.model == "fact_orders"]
-        assert [k.columns for k in keys] == [("date", "provider")]
-        assert any("composite wins" in n for n in declarations.notes)
+        assert [k.columns for k in keys] == [("date", "provider"), ("order_id",)]
+        assert declarations.notes == ()
 
     def test_a_declaration_for_an_unbuilt_model_is_kept_and_flagged(self):
         """Dropping it would hide the likely cause - a renamed asset - by
@@ -984,9 +986,9 @@ class TestTwoCompositeKeysOnOneModel:
         assert declarations.declared_keys == (a_composite("product_id", "order_type"),)
         assert declarations.notes == (NO_COLUMNS,)
 
-    def test_both_composite_keys_beat_a_single_column_one_and_say_so(self):
-        """The composite still wins over a column-level `unique` (#131's (g),
-        not ruled), and with two composites it is both that win."""
+    def test_both_composite_keys_and_a_column_unique_are_all_read(self):
+        """A column-level `unique` beside two composites is a third key, with
+        no note (#250, ruling 5.5)."""
 
         text = two_composites("[date, provider]", "[product_id, order_type]") + (
             "    columns:\n"
@@ -998,11 +1000,9 @@ class TestTwoCompositeKeysOnOneModel:
         assert declarations.declared_keys == (
             a_composite("date", "provider"),
             a_composite("product_id", "order_type"),
+            DeclaredKey(model="fact_orders", columns=("order_id",), source="unique"),
         )
-        assert declarations.notes == (
-            "'fact_orders' declares a composite grain and also a column-level "
-            "unique on order_id; the composite wins",
-        )
+        assert declarations.notes == ()
 
 
 #: The key every arm below declares on `fact_orders.date`.
