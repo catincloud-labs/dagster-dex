@@ -272,7 +272,7 @@ def _broken_links(path: Path, text: str) -> list[str]:
     return broken
 
 
-@pytest.mark.parametrize("path", _markdown(), ids=[str(p.relative_to(REPO)) for p in _markdown()])
+@pytest.mark.parametrize("path", _markdown(), ids=[p.relative_to(REPO).as_posix() for p in _markdown()])
 def test_every_link_into_the_tree_reaches_its_target(path):
     broken = _broken_links(path, path.read_text(encoding="utf-8"))
     assert not broken, f"{path.name}: links that land nowhere: {broken}"
