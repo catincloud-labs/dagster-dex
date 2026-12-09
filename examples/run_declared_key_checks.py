@@ -101,8 +101,8 @@ from dagster_dex.checks import (
 JUDGED_FROM = (1, 12, 5)
 
 #: One file per model, as placement presumes. `dim_customer` declares two keys
-#: in two files: one entry declaring both would keep the composite alone, with
-#: a note, and verify would then judge it.
+#: in two files, as it did before #252; one entry declaring both now reads as
+#: the same two keys.
 DECLARATIONS = {
     "declarations/dim_store.yml": """\
 models:

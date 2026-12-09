@@ -232,25 +232,15 @@ def parse_declarations(
                 notes.append(f"declaration {origin!r} has a model with no name; skipped")
                 continue
 
-            composites = _composite_keys(model, entry, notes)
-            singles = _single_column_keys(model, entry, joins, notes)
-
-            # A model-level combination and a column-level uniqueness claim are
-            # two different statements of the same grain, and when both appear
-            # they can disagree. Prefer the combination - it is the only one of
-            # the two that can express a multi-column key - but say so, because
-            # silently dropping the other would hide a real authoring conflict.
-            # A model declaring two combinations keeps both.
-            if composites:
-                keys.extend(composites)
-                if singles:
-                    dropped = ", ".join(sorted({k.columns[0] for k in singles}))
-                    notes.append(
-                        f"{model!r} declares a composite grain and also a "
-                        f"column-level unique on {dropped}; the composite wins"
-                    )
-            else:
-                keys.extend(singles)
+            # A model-level combination and a column-level `unique` are two
+            # tests dbt runs, and exmergo-dex-core's schema-YAML reader reads
+            # both, so both are read here, with no note: there is no conflict
+            # to disclose. A `unique` is not a claim about the model's row
+            # identity in that reader's model, so it does not compete with the
+            # combination (#250, ruling 5.5). A model declaring two
+            # combinations keeps both.
+            keys.extend(_composite_keys(model, entry, notes))
+            keys.extend(_single_column_keys(model, entry, joins, notes))
 
     return _once(keys), joins, notes
 

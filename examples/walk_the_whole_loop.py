@@ -233,9 +233,10 @@ metrics:
 #: Leg 13's FIRING half. The model-level combination is the only dbt shape that
 #: can state a multi-column grain, and dim_date still carries leg 4's duplicated
 #: row - identical in BOTH columns - so the declared combination is false in the
-#: warehouse. The column-level `unique` (leg 7's applied edit) is kept
-#: deliberately: the parser prefers the combination and says so, and that
-#: disclosure is asserted rather than assumed.
+#: warehouse. The column-level `unique` (leg 7's applied edit) stays: the
+#: parser reads it as a second key beside the combination, as dbt runs both
+#: tests (#252), and the declared-grain finding is about the combination
+#: alone.
 DIM_DATE_COMPOSITE_YML = """\
 models:
   - name: dim_date
@@ -923,18 +924,6 @@ def main() -> int:  # noqa: C901 -- one walk, its legs in the order the README p
                 (fired.get("data") or {}).get("declared") is True,
                 "data was {}".format(fired.get("data")),
             )
-        # The authoring conflict is disclosed, not swallowed: dim_date's file
-        # still carries leg 7's column-level `unique` beside the combination,
-        # and the format says which one it read. The note travels on
-        # `ProjectDefinitions.notes` - the format's channel - so it is read
-        # there; whether a given dex command surfaces that channel in its
-        # envelope is the engine's affair, not this format's.
-        definition_notes = list(project_definitions(root).notes)
-        check(
-            "leg 13: the composite-wins-over-single conflict was disclosed",
-            any("composite" in n and "dim_date" in n for n in definition_notes),
-            "definition notes were {}".format(definition_notes),
-        )
         if not announce(
             "leg 13 ok         : declared grain (date_key, day_name) refuted on "
             "dim_date; fact_sales's holds, silently"
