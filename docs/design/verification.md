@@ -28,7 +28,8 @@
   sections the daily run against dbt's newest touches written 2026-12-09 on
   #278's branch, read against `main` at `b994a0e`; the sections the parity
   check touches written 2026-12-09 on #283's branch, read against `main`
-  at `961fe6d`
+  at `961fe6d`; the sections the signer check touches written 2026-12-09 on
+  #286's branch, read against `main` at `04a7404`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -789,6 +790,7 @@ out: it needs no tag and runs on every pull request.
 | `tests/test_design_docs.py` | The resolver, link reader and slug | standing, readers only |
 | Notes on the layer | `notes=` removed | recorded, `AGENTS.md`; re-run here |
 | Type check (`mypy`) | None found | none |
+| Signer check, in `publish.yml`'s `build` | A key the account does not list, and an endpoint the API answers 404 to, each on its own `build` run (2026-12-09) | recorded, #286 |
 | Vendored guards: closing keywords, pr title, pull request target, third-party pins, power of ten, verification section, deploy label | Each job runs the checker's self-test before the checker | standing |
 
 The vendored guards are copies of checkers kept elsewhere and compared from
