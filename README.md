@@ -104,6 +104,8 @@ without writing it again.
 
 ### Which of dbt's spellings the declaration files are read in
 
+<!-- kept list: registries/dbt-spelling.yml. Each spelling in double backticks from here to the next heading is held to its `kept` list by scripts/check_readme_spellings.py; a single-backtick span is not held -->
+
 An asset graph carries no keys, joins, sources or semantics, so they are read
 from hand-written YAML: the files under the `declarations:`, `semantics:` and
 `sources:` options, or the same text carried in an `artifact:`. That YAML is
@@ -112,38 +114,38 @@ package reads, not what it writes. It names dbt's current spelling as dbt
 publishes it, and each older spelling still read; it names no dbt release,
 since no check here runs dbt. No dbt engine other than dbt-core is claimed.
 
-- **Schema tests.** Under `models`, each model's `name` and `columns`, and
-  each column's `name`. A test list sits on a model or on a column under
-  `data_tests`, dbt's current key, or `tests`, its older one; both on one
+- **Schema tests.** Under ``models``, each model's ``name`` and ``columns``, and
+  each column's ``name``. A test list sits on a model or on a column under
+  ``data_tests``, dbt's current key, or ``tests``, its older one; both on one
   entry are read together, with a note. A test is named by a bare string, by
-  its one key, or by `test_name`. Its inputs are read under `arguments`,
-  dbt's current place, or beside its name, the older one, and `arguments`
+  its one key, or by ``test_name``. Its inputs are read under ``arguments``,
+  dbt's current place, or beside its name, the older one, and ``arguments``
   wins. These tests are read:
-  - `unique` on a column, as a declared key;
-  - `relationships` on a column, as a join: its target from `to` and the
-    target's column from `field`;
-  - `unique_combination_of_columns` on a model, as a composite key over the
-    columns in `combination_of_columns`. It is dbt-utils' test, read bare or
+  - ``unique`` on a column, as a declared key;
+  - ``relationships`` on a column, as a join: its target from ``to`` and the
+    target's column from ``field``;
+  - ``unique_combination_of_columns`` on a model, as a composite key over the
+    columns in ``combination_of_columns``. It is dbt-utils' test, read bare or
     under a package prefix such as `dbt_utils.`; no other test from outside
     dbt-core is read.
 
   `not_null`, every test not named above, and a test above at a place not
   named, are accepted and read as nothing: a key is declared by a
   uniqueness test alone.
-- **`ref()` and `source()`.** A join's `to` reads `ref('<model>')` with one
+- **`ref()` and `source()`.** A join's ``to`` reads `ref('<model>')` with one
   argument, and `source('<source>', '<table>')` as `<source>.<table>`. A
   `ref()` naming a package or a version reads as no join, with a note. A
-  semantic model's `model` reads `ref('<model>')` or a bare name.
-- **Sources.** Under `sources`, each source's `name`, `schema` and `tables`,
-  each table's `name` and `columns`, and each column's `name`.
+  semantic model's ``model`` reads `ref('<model>')` or a bare name.
+- **Sources.** Under ``sources``, each source's ``name``, ``schema`` and ``tables``,
+  each table's ``name`` and ``columns``, and each column's ``name``.
 - **Semantic models and metrics, in dbt's older spelling.** Under
-  `semantic_models`, each one's `name`, `model`, `dimensions` and
-  `measures`, and each dimension's or measure's `name`, its `expr` where that
-  is a bare column name, and its `type`, of which `categorical` is the only
-  value compared. A `type` on a measure is read too, though no schema dbt
-  publishes allows one there. Under `metrics`, each metric's `name`, its
-  `type`, taken as `simple` where none is written, and the `measure` under its
-  `type_params`. **dbt's newer semantic spelling is not read yet**: its keys
+  ``semantic_models``, each one's ``name``, ``model``, ``dimensions`` and
+  ``measures``, and each dimension's or measure's ``name``, its ``expr`` where that
+  is a bare column name, and its ``type``, of which ``categorical`` is the only
+  value compared. A ``type`` on a measure is read too, though no schema dbt
+  publishes allows one there. Under ``metrics``, each metric's ``name``, its
+  ``type``, taken as ``simple`` where none is written, and the ``measure`` under its
+  ``type_params``. **dbt's newer semantic spelling is not read yet**: its keys
   on a model and its columns read as nothing, and a metric written in it
   reads with no measure
   ([#251](https://github.com/catincloud-labs/dagster-dex/issues/251)).
