@@ -115,6 +115,39 @@ major if you depend on the contract.
   judged; now it is not measured**, so a broken composite on such a model
   reads as a warning rather than a failure, and one opted in to blocking
   no longer fails the run.
+- **A file in dbt's newer semantic-layer spelling read as no semantic model
+  and no metric, with no note** (#251, under #250's rulings 2.8 and 3.6).
+  `parse_semantics` and `parse_declarations` now give one note per such
+  file, since that spelling puts a model's semantics in the file that
+  declares its columns and tests: "semantic file `<origin>` is written in
+  dbt's newer semantic-layer spelling (...), a form not read yet; this
+  package reads the older one, a top-level `semantic_models:` and a
+  metric's `type_params:`", with "declaration" in place of "semantic file"
+  for a declaration file. The parentheses name
+  what marked it: a model's `semantic_model:`, a model's `metrics:`, or a
+  metric with no `type_params:`, which dbt's `latest` schema requires of
+  every metric. What is read does not change: the newer spelling is still
+  not read.
+- **A `relationships` test whose `to:` is `ref()` with a package or a
+  version was noted as naming no resolvable model and column**, although it
+  names one (#251, under #250's rulings 2.8, 3.4 and 3.5). It still reads as
+  no join, and the note now names the form: `ref('my_package', 'dim_date')`
+  gives "`<model>.<column>` declares a relationship to a model in another
+  package or project, `ref()` with two names, a form this package does not
+  read; ignored", and `ref('dim_date', v=2)` or `version=2`, after a
+  package's name too, gives "`<model>.<column>` declares a relationship to a
+  model version, `ref()` with `v=` or `version=`, which this package does
+  not read; ignored". Any other target keeps the note it had. **A consumer
+  matching the old note's text for these two forms no longer finds it.**
+- **Two differences from exmergo-dex-core's schema-YAML reader, kept on
+  purpose, are stated where they are kept** (#251, under #250's rulings
+  3.3, 3.4 and 5.6). The docstring of `_relationship_target` said that
+  reader reads a join to the first argument of a `ref()` with a second
+  argument, which exmergo/dex `v1.19.4` does for the package form alone; it
+  now says what that reader reads, and that this package reads no join from
+  a model version, `dim_date.v2` there. The docstring of
+  `to_project_definitions` says why every single-column key crosses with
+  `not_null=False`. Each has a case.
 
 ## 1.3.0 - 2026-11-17
 
