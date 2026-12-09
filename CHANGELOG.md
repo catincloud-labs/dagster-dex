@@ -49,6 +49,16 @@ the rest of the change to `src/dagster_dex/dex.py` is comments.
   the constants there whose values begin `dagster_dex/`, both ways; and one
   case per option `project_from_context` accepts, red when it stops reading
   that option. Nothing here ships in the wheel.
+- **The README links what each engine release changed for this package**
+  (`registries/engine-releases.yml`, #260, under #249's rulings 2.5, 3.3
+  and 7.8): one entry per exmergo-dex-core behaviour the package depends
+  on, with the release that introduced it, linked beside the engine range
+  under *Running it*. `tests/test_engine_releases.py` checks the file's
+  shape and holds it equal to every `*_FROM` constant and to the
+  contracts the upstream contract test declines under a condition, both
+  ways, in the step that runs without the engine. The file ships in
+  neither the wheel nor the sdist, and the changelog's entries stay as
+  written.
 
 ### Changed
 
