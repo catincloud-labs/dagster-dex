@@ -17,9 +17,9 @@ code by a check in the shape of `scripts/check_readme_excerpt.py` (ruling 3.4).
 This is that check:
 
 - **every key in `_METADATA_KEYS` has a row, and every row's key is one of
-  them;**
-- **the check name, its suffix and the schema version** the second table gives
-  are the ones the constants spell;
+  them,** once: a key row twice pads the table without holding more;
+- **the check name, its suffix and the schema version** the second table gives,
+  each in exactly one row, are the ones the constants spell;
 - **the check-name prefix `docs/design/dagster-to-dex.md` states** in prose is
   `_PREFIX` and `_SEPARATOR` joined (ruling 7.15).
 

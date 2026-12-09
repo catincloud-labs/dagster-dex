@@ -14,7 +14,8 @@ This file:
   key for, and a changed prefix, separator, suffix length or schema version,
   each planted in the code the check compares against;
 - shows it refuse a README or a design document it cannot read, rather than
-  pass having checked nothing.
+  pass having checked nothing, and a table with a row it cannot read, a key
+  row twice, or a value row missing.
 """
 
 from __future__ import annotations
@@ -103,7 +104,32 @@ def test_a_document_the_check_cannot_read_is_refused(readme: str, design: str, c
         guard.problems(readme, design, CODE)
 
 
-def test_a_row_the_check_cannot_read_is_refused():
-    planted = README.replace("| Check name suffix |", "| Check-name suffix |")
-    found = guard.problems(planted, DESIGN, CODE)
-    assert any(line.startswith("a row this check cannot read: | Check-name suffix") for line in found), found
+def _row(start: str) -> str:
+    (line,) = [line for line in README.splitlines() if line.startswith(start)]
+    return line
+
+
+_MODEL_ROW = _row("| `dagster_dex/model`")
+
+
+@pytest.mark.parametrize(
+    "readme, problem",
+    [
+        (
+            README.replace("| Check name suffix |", "| Check-name suffix |"),
+            "a row this check cannot read: | Check-name suffix",
+        ),
+        (
+            README.replace(_MODEL_ROW, _MODEL_ROW + "\n" + _MODEL_ROW),
+            "dagster_dex/model has more than one row",
+        ),
+        (
+            README.replace(_row("| Artifact schema version |") + "\n", ""),
+            "Artifact schema version has 0 rows, not one",
+        ),
+    ],
+    ids=["unread row", "doubled key row", "missing value row"],
+)
+def test_a_table_the_check_cannot_hold_is_refused(readme: str, problem: str):
+    found = guard.problems(readme, DESIGN, CODE)
+    assert any(line.startswith(problem) for line in found), found

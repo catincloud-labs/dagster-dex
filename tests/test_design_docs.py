@@ -189,6 +189,7 @@ def test_there_are_design_documents_to_check():
     empty parameter set is a skip, not a failure."""
 
     assert "dagster-to-dex.md" in _ids()
+    assert REPO / "README.md" in _markdown(), "the repository's README is not read for links"
 
 
 @pytest.mark.parametrize("path", _documents(), ids=_ids())
