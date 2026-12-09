@@ -24,3 +24,5 @@
 #     wrote, so valid-before cannot fence off a stolen key; the tags it signed
 #     stop verifying, which is the honest state for them.
 dave@catincloudlabs.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMZtVbH+5Ot07V40VwQ5XwSvqdQ5/FIk1ketnmstRBin
+plant@example.invalid namespaces="git,x ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMZtVbH+5Ot07V40VwQ5XwSvqdQ5/FIk1ketnmstRBin y" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGCQccXNMbfUfaV7WZUfaD6IFoqSiPYPzJDc/skc+N5l
+"plant@example.invalid ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMZtVbH+5Ot07V40VwQ5XwSvqdQ5/FIk1ketnmstRBin" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGCQccXNMbfUfaV7WZUfaD6IFoqSiPYPzJDc/skc+N5l
