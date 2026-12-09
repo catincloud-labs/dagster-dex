@@ -469,7 +469,7 @@ class TestUnmeasuredNeverPasses:
         assert "grain plan" in unmeasured(results_by_name["declared_key__region__store_code"])
         assert state(results_by_name["declared_key__region"]) == (True, False)
 
-    def test_this_packages_own_note_on_a_grain_does_not_unmeasure_it(
+    def test_this_packages_own_note_naming_a_model_does_not_unmeasure_it(
         self, tmp_path: Any, violated: bool
     ) -> None:
         """The quiet arm of the test above. `dim_store` declares its composite

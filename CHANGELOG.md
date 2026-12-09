@@ -103,7 +103,10 @@ major if you depend on the contract.
   exmergo-dex-core 1.12.5 reports its composite key not measured, since
   `maintain verify` checks a declared composite only when the model
   declares no single-column unique key. That is what the same two keys
-  already gave when declared in two files.
+  already gave when declared in two files. **Before, that composite was
+  judged; now it is not measured**, so a broken composite on such a model
+  reads as a warning rather than a failure, and one opted in to blocking
+  no longer fails the run.
 
 ## 1.3.0 - 2026-11-17
 
