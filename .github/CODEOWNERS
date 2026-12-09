@@ -6,6 +6,11 @@
 # no teams, so a `@catincloud-labs/<team>` entry would resolve to nothing
 # silently.
 #
+# The owner of `*` is also the account whose signing keys `publish.yml`'s
+# `build` job reads (#266): every key in `.github/allowed_signers` has to be
+# one GitHub lists for it. The step reads the name from the `*` line rather
+# than holding a copy, so `*` keeps exactly one owner; a second stops `build`.
+#
 # The second owner is named on the SEAM, not on `*`. From 2026-08-23 to
 # 2026-09-04 `*` carried both owners, and every pull request here -- docs,
 # Dependabot bumps, CI plumbing -- requested a review from the upstream

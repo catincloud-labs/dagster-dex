@@ -516,8 +516,8 @@ found.
 - **`0.1.0` is published** (2026-08-15, from `v0.1.0`). That makes the version bump
   mandatory for every release after it: an index refuses a version it already
   holds, so a tag cut without one stops at the workflow's match gate.
-- **A `v*` tag is signed by the owner (`git tag -s`), and the first step after
-  checkout in `build` refuses one that does not verify against
+- **A `v*` tag is signed by the owner (`git tag -s`), and a step in `build`,
+  before any test or build, refuses one that does not verify against
   `.github/allowed_signers`, or whose own name is not the ref's** (#112).
   Commits are not signed. Tags up to `v0.6.2` stay unsigned because a
   signature added now would vouch after the fact. **The reason #112 first
@@ -530,7 +530,11 @@ found.
   would undo that. And the file is **not the trust anchor**: it comes from the
   tagged commit just as the workflow does, and a stranger anchors on the
   account's key on GitHub (README, *Verifying a release*). A key rotation
-  edits that file in the same change, the way its header says.
+  edits that file in the same change, the way its header says, and registers
+  the new key on the account as a signing key first: the step before the tag
+  check (#266) runs on every pull request and refuses a file holding a key
+  GitHub does not list for the account `.github/CODEOWNERS` names as the
+  owner of `*`.
 - The rehearsal is the `rehearse` job in the same workflow: `workflow_dispatch`
   only, TestPyPI, with its **own** `testpypi` environment and publisher - a Trusted
   Publisher matches on environment name, so the two identities cannot share one. It
