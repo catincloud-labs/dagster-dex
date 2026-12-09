@@ -143,6 +143,14 @@ def fact_sales() -> None:
 all_assets = [dim_date, fact_sales]
 '''
 
+# The declarations below write a test's inputs under `arguments:`, as dbt
+# asks, and list tests under `tests:`, dbt's older key, not `data_tests:`, its
+# current one. The engine CI runs this walk against, exmergo-dex-core 1.8.0,
+# has `maintain reconcile` miss a test listed under `data_tests:` (it follows
+# that spelling from 1.10.0), so leg 6 would propose a `unique` already
+# declared. They move to `data_tests:` with the tested pin (#253, comment
+# 7536887265).
+
 #: `date_key` is the grain and only `not_null` is declared, so a break in
 #: uniqueness fails no build today. That gap is what reconcile proposes to close,
 #: and it is why this file has a column-level test list at all.
@@ -170,8 +178,9 @@ models:
       - name: date_key
         tests:
           - relationships:
-              to: ref('dim_date')
-              field: date_key
+              arguments:
+                to: ref('dim_date')
+                field: date_key
 """
 
 #: The file STEM names the model that READS these tables, which is the one
@@ -221,9 +230,10 @@ models:
   - name: dim_date
     tests:
       - unique_combination_of_columns:
-          combination_of_columns:
-            - date_key
-            - day_name
+          arguments:
+            combination_of_columns:
+              - date_key
+              - day_name
     columns:
       - name: date_key
         tests:
@@ -240,9 +250,10 @@ models:
   - name: fact_sales
     tests:
       - unique_combination_of_columns:
-          combination_of_columns:
-            - sale_id
-            - date_key
+          arguments:
+            combination_of_columns:
+              - sale_id
+              - date_key
     columns:
       - name: sale_id
         tests:
@@ -250,8 +261,9 @@ models:
       - name: date_key
         tests:
           - relationships:
-              to: ref('dim_date')
-              field: date_key
+              arguments:
+                to: ref('dim_date')
+                field: date_key
 """
 
 CONFIG_YML = """\
