@@ -67,6 +67,23 @@ major if you depend on the contract.
   rulings 7.5 and 7.16): `README.md`, the `dagster_dex.planted` docstring,
   `docs/design/implementing-a-format.md` and `docs/design/verification.md`.
 
+### Fixed
+
+- **A model declaring a composite key and a column-level `unique` was read
+  as the composite alone** (#252, #131's case (g)). `parse_declarations`
+  dropped the column's key and noted that "the composite wins". dbt runs
+  both tests, and exmergo-dex-core's schema-YAML reader reads both: in its
+  model a dbt `unique` is not a claim about the model's row identity, so it
+  does not compete with the composite. The owner ruled this package aligns
+  (#250, ruling 5.5). Both keys are now read, the composite first, and the
+  note is gone. **A file declaring both now gives one more key than
+  before**, through `declarations()` and on to dex's `definitions()`. A
+  declared-key check run renders one more check for that model, and from
+  exmergo-dex-core 1.12.5 reports its composite key not measured, since
+  `maintain verify` checks a declared composite only when the model
+  declares no single-column unique key. That is what the same two keys
+  already gave when declared in two files.
+
 ## 1.3.0 - 2026-11-17
 
 One addition, to the conformance surface. `EditableProjectContract` gains
