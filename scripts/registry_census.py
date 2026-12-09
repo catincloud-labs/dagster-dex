@@ -7,6 +7,9 @@ Run it from the repository root:
 
     python scripts/registry_census.py
 
+It reads the checkout it sits in, wherever it is run from; a path given as
+its one argument reads that checkout instead.
+
 `AGENTS.md`, *Registries*, names this command: the author of a change that
 adds, moves or copies a registry runs it and quotes what it prints in the pull
 request (#249, ruling 8.2). It started from the census posted on #249
@@ -80,7 +83,9 @@ NOT_SEEN = (
     "a version written without a pin operator, other than a Python 3.1x minor (D)",
     "a name passed by a channel other than an environment variable, such as a"
     " step output, a command-line flag or a config key (E)",
-    "an environment variable set under a computed name (E)",
+    "an environment variable set under a computed name, or in Python as a"
+    " dict key or through `update` or `setdefault` (E)",
+    "an environment variable name with a lower-case letter (E)",
     "whether a file that writes a name reads it: a comment counts (E)",
     "a file git does not track",
 )
@@ -214,7 +219,7 @@ def _set_names(path: str, text: str) -> set[str]:
 
 
 def section_e(texts: dict[str, str]) -> None:
-    print("\n== E. environment variable names set in one file and written in another ==")
+    print("\n== E. environment variable names set in a file and written in more than one ==")
     setters: dict[str, set[str]] = defaultdict(set)
     for path, text in texts.items():
         for name in _set_names(path, text):

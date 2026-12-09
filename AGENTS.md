@@ -1081,7 +1081,7 @@ The builds the rulings owe are sub-issues of #249, and some have not landed.
 
 Ruled by [decision 1](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7529752072)
 and [rulings 1.1 to 1.4](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7529866516).
-The census below sorts by it ([ruling 8.3](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7535743083)).
+What the census below prints is sorted by it ([ruling 8.3](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7535743083)).
 
 - **A registry is a list, a value or a table, kept by hand, that states a fact
   about the package, its tree, or an interface it depends on.** That includes
@@ -1136,9 +1136,10 @@ and [rulings 3.5 and 3.6](https://github.com/catincloud-labs/dagster-dex/issues/
 
 - **By a link to its home, or by a table a test holds equal to its home. No
   table is generated.**
-- A link from `README.md` into this repository names `main`, not a release
-  (3.6), and ruling 3.5 has the link check in `tests/test_design_docs.py`
-  read it.
+- A link from `README.md` into `registries/` names `main`, not a release
+  (3.6). Ruling 3.5 widens the link check in `tests/test_design_docs.py` to
+  `README.md`, a build #249 owes (#261); until it lands, that check reads the
+  design documents' links only.
 
 ### A registry file's shape
 
@@ -1205,6 +1206,6 @@ python scripts/registry_census.py
 quotes what it prints in the pull request.** It prints candidates, each read a
 superset, and which of them are registries is the author's reading, by *What a
 registry is* above. It reads the files git tracks, writes nothing, and ends
-every run with what it does not see, so a quote carries its own limits. It
+every run with what it does not see. It
 keeps no list of where each registry lives, and nothing fails on a registry it
 finds unplaced: ruling 8.2 did not take that test.
