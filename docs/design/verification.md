@@ -236,8 +236,9 @@ upstream publishes a release the promise widens and the matrix moves with it.
   exmergo-dex-core's schema-YAML reader, and compares their keys and joins,
   with each difference a ruling keeps marked on its case (#258). It runs from
   the release its marks were read at, `PARITY_FROM`, so the ceiling cell and
-  `upstream main` run it and the floor cell skips it: within the range the
-  reader read several of its cases otherwise (#250, ruling 6.7).
+  `upstream main` run it, and the floor cell skips it, as do `suite` and
+  `publish.yml`'s `build`, which run the file at the demonstrated pin: within
+  the range the reader read several of its cases otherwise (#250, ruling 6.7).
 - **It runs the declared-key checks under real Dagster.** A third step runs
   `examples/run_declared_key_checks.py` with the orchestrator, the cell's
   engine and DuckDB. It sits here and not in `suite` because of the engine

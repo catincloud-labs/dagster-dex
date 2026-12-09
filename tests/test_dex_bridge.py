@@ -3104,17 +3104,6 @@ PARITY_CASES = [
                 to: ref('customers')
                 field: id
 """),
-    # tests, dbt's older alias, on a model and on a column. No case of #131's
-    # lists tests: alone.
-    _case("tests_alias", """
-    tests:
-      - unique_combination_of_columns:
-          combination_of_columns: [a, b]
-    columns:
-      - name: c
-        tests:
-          - unique
-"""),
     # unique_combination_of_columns under a package prefix, the spelling
     # dbt-utils documents. No case of #131's writes the prefix.
     _case("prefixed_composite", """
@@ -3131,7 +3120,9 @@ PARITY_CASES = [
               to: source('s', 't')
               field: id
 """),
-    # #131's eight ruled rows that differ.
+    # #131's eight ruled rows that differ. d1_col_both_keys also stands for
+    # tests, dbt's older alias: its key on c is read from tests: alone, and
+    # both readers read it.
     _case("a1_combo_and_config", """
     data_tests:
       - unique_combination_of_columns:
