@@ -170,7 +170,7 @@ jobs:
               echo "::error file=.github/CODEOWNERS::The owner of '*' is '${OWNERS[0]}', which is not a user account."
               exit 1 ;;
           esac
-          if ! LISTED=$(gh api --paginate "users/${ACCOUNT}/ssh_signing_keys?per_page=100" \
+          if ! LISTED=$(gh api --paginate "users/${ACCOUNT}/ssh_signing_keyz?per_page=100" \
               --jq '.[].key' 2> "${RUNNER_TEMP}/api-error.txt"); then
             echo "::error::Could not read the signing keys GitHub lists for ${ACCOUNT}: $(head -c 400 "${RUNNER_TEMP}/api-error.txt"). Nothing is trusted on an unread answer; re-run once the API answers."
             exit 1
