@@ -38,6 +38,7 @@ if TYPE_CHECKING:  # pragma: no cover - a type-only import
     from .project import EditableDagsterProject
 
 __all__ = [
+    "GRAIN_COVERAGE_FROM",
     "VERIFY_JUDGES_FROM",
     "DexProject",
     "EditableDexProject",
@@ -1402,6 +1403,12 @@ GRAIN_COVERAGE_FROM = (1, 17, 5)
 #: What each ``grain_coverage`` status other than ``proven`` says about a key,
 #: in dex-core's own terms (``maintain.verify.grain_record``, 1.17.5).
 #: ``broken`` is a measured failure; every other status is not measured.
+#:
+#: dex-core declares no set of statuses to compare this with, so it fails
+#: closed instead (#249, ruling 5.3): a status not listed here, such as one
+#: dex-core adds, is read by :func:`_record_reason` as one this package does
+#: not read as a pass, so the key is reported not measured. A status dex-core
+#: stops sending leaves its entry here stale and harmless.
 _NOT_JUDGED = {
     "not_applicable": "the relation has no rows, so uniqueness says nothing",
     "unchecked": "verify planned this key and did not measure it",
@@ -1418,18 +1425,32 @@ _NOT_JUDGED = {
 #: other sources (a declared grain, a primary entity, the naming heuristic)
 #: are claims this package never makes, so a finding under one of them is not
 #: about a declared key.
+#:
+#: dex-core's own set is private, so this fails closed instead (#249, ruling
+#: 5.3): a source dex-core renames matches no record, finding or plan
+#: candidate, so the key is reported not judged rather than passed. A source
+#: dex-core stops sending leaves its entry here stale and harmless.
 _KEY_SOURCES = frozenset({"unique_test", "unique_test_composite"})
 
 #: What a word boundary is in a model name, for reading verify's notes.
 _NAME_CHARACTER = "A-Za-z0-9_"
 #: The one grain note of verify's that is about columns rather than a model
-#: (``grain_findings``, read in exmergo-dex-core 1.12.5 and 1.17.4).
+#: (``grain_findings``, read in exmergo-dex-core 1.12.5 and 1.17.4). It fails
+#: closed (#249, ruling 5.3): a reworded note is not recognised by
+#: :func:`_spares`, so it spares no key, and a key whose model it names is
+#: reported not judged rather than passed. A note dex-core stops writing
+#: leaves this text stale and harmless.
 _MISSING_COLUMNS = "names a column the relation does not have"
 #: Where dex starts quoting the warehouse: "the warehouse refused <what>",
 #: then the warehouse's message after a colon or an opening parenthesis (read
 #: in `WarehouseQueryError` and `grain_findings`, 1.12.5 and 1.17.4).
 _WAREHOUSE_SAYS = re.compile(r"(the warehouse refused [^(:]*)[(:].*", re.DOTALL)
-#: What `_unplaced_notes` says, found again among the definitions' notes.
+#: What `_unplaced_notes` says, found again among the definitions' notes. It
+#: fails closed (#249, ruling 5.3): it only chooses the words of a reason.
+#: Whether a key is judged is decided by ``model_relations``, so a note that
+#: no longer carries this text costs the reason its detail, never the key its
+#: verdict. A note that is no longer written leaves this text stale and
+#: harmless.
 _UNPLACED = "absent from model_relations"
 
 # What the floors and the status table above hold by construction, checked
