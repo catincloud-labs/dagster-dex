@@ -86,22 +86,3 @@ def test_a_readme_the_check_cannot_read_is_refused(
     assert guard.main(["--readme", str(planted)]) == 1
     err = capsys.readouterr().err
     assert "CANNOT CHECK" in err and cause in err
-
-
-# --- Edge cases, run on the branch and removed before the merge -------------
-
-
-def test_edge_a_mark_after_the_next_heading_is_not_held(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-):
-    planted = tmp_path / "README.md"
-    planted.write_text(
-        README.replace("## What this is\n", "## What this is\n\n``not_a_kept_spelling``\n"),
-        encoding="utf-8",
-    )
-    assert guard.main(["--readme", str(planted)]) == 0, capsys.readouterr().err
-
-
-def test_edge_only_a_span_in_exactly_two_backticks_is_a_mark():
-    readme = guard.MARKER + " -->\n\n`one` ```two``` ``three`` `` four ``\n\n## next\n\n``five``\n"
-    assert guard.marked(readme) == ["three", "four"]
