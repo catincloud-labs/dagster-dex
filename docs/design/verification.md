@@ -790,7 +790,7 @@ out: it needs no tag and runs on every pull request.
 | `tests/test_design_docs.py` | The resolver, link reader and slug | standing, readers only |
 | Notes on the layer | `notes=` removed | recorded, `AGENTS.md`; re-run here |
 | Type check (`mypy`) | None found | none |
-| Signer check, in `publish.yml`'s `build` | A key the account does not list, and an endpoint the API answers 404 to, each on its own `build` run (2026-12-09) | recorded, #286 |
+| Signer check, in `publish.yml`'s `build` | A key the account does not list, an endpoint the API answers 404 to, and a listed key hidden inside quoted fields, each on its own `build` run (2026-12-09) | recorded, #286 |
 | Vendored guards: closing keywords, pr title, pull request target, third-party pins, power of ten, verification section, deploy label | Each job runs the checker's self-test before the checker | standing |
 
 The vendored guards are copies of checkers kept elsewhere and compared from
