@@ -128,7 +128,13 @@ dagster = ["dagster>=1.13"]
 # would also be a second copy of a version that moves. See the "two pins"
 # section of AGENTS.md, which names it and is inside the coherence scan.
 dex = ["exmergo-dex-core~=1.8"]
-test = ["pytest>=8.4"]
+# `jsonschema` validates what this package writes in dbt's spelling against
+# dbt's published schemas (`tests/test_dbt_spelling_writes.py`, #256). A floor,
+# resolved at install as pytest's is, and no pin (#250, decision 8). 4.0.0 is
+# the oldest release that check was run at, on 3.10 and on 3.13. The suite's
+# commands install this extra (`--with-editable '.[test]'`), so the floor is
+# read by the resolver rather than restated beside each command.
+test = ["pytest>=8.4", "jsonschema>=4.0"]
 
 [project.entry-points."exmergo_dex_core.projects"]
 # Registered against the group name this package proposes, mirroring the storage

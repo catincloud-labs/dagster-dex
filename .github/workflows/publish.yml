@@ -187,7 +187,7 @@ jobs:
       # different commit.
       - name: Core runs with no engine installed (control)
         run: |
-          uv run --no-project --with-editable . \
+          uv run --no-project --with-editable '.[test]' \
             --with pytest==8.4.1 \
             python -m pytest tests \
             --ignore=tests/test_dex_bridge.py \
@@ -197,7 +197,7 @@ jobs:
         env:
           DEX_UPSTREAM_CONTRACT_REQUIRED: "1"
         run: |
-          uv run --no-project --with-editable . \
+          uv run --no-project --with-editable '.[test]' \
             --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
             python -m pytest tests
 

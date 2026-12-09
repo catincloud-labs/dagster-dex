@@ -194,12 +194,18 @@ def _test_inputs(lines: list[str], indent: int, *, arguments: bool) -> str:
 
 
 def a_semantic_definition(model: str = "mart_revenue") -> str:
-    """A well-formed semantic model: two dimensions, one measure, one metric.
+    """A semantic model with every field resolved: two dimensions, one measure,
+    one metric, in dbt's older semantic spelling, the one this package reads.
 
     Every field carries ``expr``, because that is what a complete declaration looks
     like and it is what lets a consumer check the definition against the warehouse.
     ``provider`` is ``type: categorical``, so the categorical channel is exercised
     too. For the degraded shapes, see :func:`a_semantic_definition_without_expr`.
+
+    It is not everything dbt's published schema requires: the metric has no
+    ``label`` and the ``time`` dimension no ``type_params``, which no format
+    reading this package's fields needs. What it writes does not change, so an
+    implementer's suite does not change meaning underneath them.
     """
 
     return (

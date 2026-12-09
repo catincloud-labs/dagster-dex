@@ -10,11 +10,16 @@ skippable, the "engine-free core" claim would be untestable.
 from __future__ import annotations
 
 import ast
+import functools
+import importlib.util
+import json
 import pathlib
 import re
+import sys
 from typing import NamedTuple
 
 import pytest
+import yaml
 
 from dagster_dex import DagsterProject, ProjectModel
 from dagster_dex.conformance import (
@@ -40,6 +45,74 @@ from dagster_dex.dex import (  # noqa: E402
     to_transform_layer,
     transform_layer_notes,
 )
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def _load_script(name: str):
+    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "scripts" / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+# --- Every edit `write_edits` writes here, validated (#256) ---------------------
+#
+# The third thing this package writes in dbt's spelling is the edits
+# `write_edits` writes (#250, ruling 5.2), "as this file's write-tier tests
+# produce them". So every file `write_edits` writes while a test here runs is
+# recorded, and validated at the test's teardown against both schemas
+# `registries/dbt-spelling.yml` pins. A refusal is red with no exemption: none
+# is ruled for an edit, and a red here is put to the owner (#250, ruling 3.2).
+# `tests/test_dbt_spelling_writes.py` holds the other two things written. The
+# schemas are fetched once, at the first write.
+
+_loader = _load_script("load_registry")
+_dbt_spelling = _load_script("dbt_spelling")
+
+
+@functools.cache
+def _schemas() -> dict:
+    registry = _loader.load(_loader.REGISTRIES / "dbt-spelling.yml")
+    pins = [pin for pin in registry["pins"] if pin["holds"] == "schema"]
+    return {name: json.loads(text) for name, text in _dbt_spelling.pinned(pins).items()}
+
+
+def _refused(written: list[tuple[str, str]]) -> list[str]:
+    """What either schema refuses in the files `write_edits` wrote."""
+
+    return [
+        str(refusal)
+        for path, content in written
+        for refusal in _dbt_spelling.refusals(f"write_edits {path}", yaml.safe_load(content), _schemas())
+    ]
+
+
+@pytest.fixture(autouse=True)
+def edits_written(monkeypatch):
+    """Each `(path, content)` `write_edits` writes during the test, validated
+    once it ends. A delete writes no content, and is not recorded."""
+
+    from dagster_dex.dex import EditableDexProject
+
+    written: list[tuple[str, str]] = []
+    original = EditableDexProject.write_edits
+
+    def recording(self, edits, *args, **kwargs):
+        result = original(self, edits, *args, **kwargs)
+        written.extend(
+            (edit.path, edit.new_content)
+            for edit in edits
+            if edit.path in result.written and edit.new_content is not None
+        )
+        return result
+
+    monkeypatch.setattr(EditableDexProject, "write_edits", recording)
+    yield written
+    assert _refused(written) == []
+
 
 MODELS = (
     ProjectModel(name="dim_date", layer="silver"),
@@ -1624,6 +1697,31 @@ class TestWriteEditsAcrossTheBoundary:
         assert (tmp_path / "declarations/orders.yml").read_text(
             encoding="utf-8"
         ) != "models: []\n"
+
+
+class TestAnEditASchemaRefusesIsRed:
+    """The calibration of `edits_written`: a planted edit either schema
+    refuses is recorded and refused. The record is emptied before teardown,
+    so this test's own planted write does not also redden its teardown."""
+
+    def test_a_planted_edit_is_refused(self, tmp_path, edits_written):
+        from exmergo_dex_core.dbt_project import Edit
+
+        project = _editable(tmp_path)
+        current = project.load().files["declarations/orders.yml"]
+        planted = "models:\n  - name: dim_date\n    columns: date\n"
+        result = project.write_edits(
+            [Edit(path="declarations/orders.yml", new_content=planted, old_content_hash=current.sha256)],
+            tmp_path,
+        )
+
+        assert result.written == ["declarations/orders.yml"]
+        refused = _refused(edits_written)
+        assert any(
+            finding.startswith("write_edits declarations/orders.yml against latest: $.models[0].columns")
+            for finding in refused
+        ), refused
+        edits_written.clear()
 
 
 #: A declaration the way a person writes one: a header, an inline comment on

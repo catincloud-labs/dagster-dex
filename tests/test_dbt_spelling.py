@@ -81,12 +81,17 @@ REQUIRED = {
     "pins": {"name": str, "holds": str, "source": str, "repository": str, "revision": str, "path": str, "sha256": str},
     "kept": {"spelling": str, "kind": str, "places": list, "read_by": str, "reads": str},
     "ignored": {"spelling": str, "kind": str, "places": list, "reason": str},
+    "exempt": {
+        "part": str, "schema": str, "writes": list, "places": list,
+        "refusal": str, "properties": list, "reason": str,
+    },
 }
 #: The fields an entry may carry beside those.
 OPTIONAL = {
     "pins": {"member": str},
     "kept": {"allowed_by_neither": str},
     "ignored": {},
+    "exempt": {},
 }
 #: The kinds the read side compares with the schemas, so the only kinds
 #: `allowed_by_neither` can mark.
@@ -97,7 +102,11 @@ CLASSIFYING = {
     ("pins", "source"): {"github", "pypi"},
     ("kept", "kind"): {"key", "value", "default", "test", "input", "form"},
     ("ignored", "kind"): {"key", "input"},
+    ("exempt", "part"): {"builders_defaults", "older_semantic_spelling"},
+    ("exempt", "refusal"): {"missing", "unexpected"},
 }
+#: The fields that hold a list of strings, each of which must hold one.
+LISTS = ("places", "writes", "properties")
 
 
 def _entry_errors(section: str, index: int, entry: Any) -> list[str]:
@@ -113,10 +122,11 @@ def _entry_errors(section: str, index: int, entry: Any) -> list[str]:
             errors.append(f"{where}.{field} is not a {types[field].__name__}")
         if (section, field) in CLASSIFYING and value not in CLASSIFYING[(section, field)]:
             errors.append(f"{where}.{field} is {value!r}, outside {sorted(CLASSIFYING[(section, field)])}")
-    if isinstance(entry.get("places"), list) and not all(isinstance(p, str) for p in entry["places"]):
-        errors.append(f"{where}.places holds something other than a string")
-    if entry.get("places") == []:
-        errors.append(f"{where}.places is empty, so nothing would hold the entry")
+    for field in LISTS:
+        if isinstance(entry.get(field), list) and not all(isinstance(p, str) for p in entry[field]):
+            errors.append(f"{where}.{field} holds something other than a string")
+        if entry.get(field) == []:
+            errors.append(f"{where}.{field} is empty, so nothing would hold the entry")
     if "allowed_by_neither" in entry and entry.get("kind") not in MARKABLE:
         errors.append(f"{where} marks a {entry.get('kind')!r} allowed_by_neither, which only a schema comparison reads")
     return errors
@@ -134,6 +144,12 @@ def shape_errors(data: Any) -> list[str]:
             continue
         for index, entry in enumerate(data[section]):
             errors += _entry_errors(section, index, entry)
+    schemas = {pin["name"] for pin in data["pins"] if isinstance(pin, dict) and pin.get("holds") == "schema"}
+    errors += [
+        f"exempt[{index}].schema is {entry.get('schema')!r}, which names no schema pin"
+        for index, entry in enumerate(data["exempt"])
+        if isinstance(entry, dict) and entry.get("schema") not in schemas
+    ]
     if errors:
         return errors
     listed = Counter(
@@ -166,6 +182,7 @@ def _planted(change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
             "'columns' at $.models[] is listed 2 times", id="a spelling on both lists",
         ),
         pytest.param(lambda d: d["kept"][0].update(places=[]), "kept[0].places is empty", id="an entry with no place"),
+        pytest.param(lambda d: d["exempt"][0].update(schema="1.7"), "names no schema pin", id="an exemption naming no schema"),
         pytest.param(
             lambda d: next(e for e in d["kept"] if e["kind"] == "test").update(allowed_by_neither="x"),
             "allowed_by_neither, which only a schema comparison reads", id="a mark on a kind no schema judges",
