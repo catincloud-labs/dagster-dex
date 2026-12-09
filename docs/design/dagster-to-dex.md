@@ -95,9 +95,10 @@ hand-written YAML, handed to the project as three mappings of `{key: text}`:
 | `semantic_sources` | `semantics:` | `dagster_dex.declarations.parse_semantics` | `SemanticModel`, `Metric` |
 | `source_declarations` | `sources:` | `dagster_dex.declarations.parse_source_declarations` | `ExternalSource` |
 
-The YAML is spelled as dbt's schema tests are (`unique`, `not_null`,
-`relationships`), and everything it yields lands in `src/dagster_dex/model.py`
-types; why that spelling stops at the parser is in the
+Which of dbt's spellings the YAML is read in is stated once, in README,
+[*Which of dbt's spellings the declaration files are read in*](../../README.md#which-of-dbts-spellings-the-declaration-files-are-read-in).
+Everything the YAML yields lands in `src/dagster_dex/model.py`
+types; why dbt's spelling stops at the parser is in the
 `src/dagster_dex/declarations.py` module docstring. No parser raises on bad
 input. A file that does not parse as YAML is skipped, with a note; one that
 parses to something other than a mapping is skipped with no note.
