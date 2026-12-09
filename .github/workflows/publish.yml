@@ -63,7 +63,8 @@ name: publish
 #                never sits on the pull-request path, because this job is
 #                `workflow_dispatch`-only -- see the `rehearse` job's `if:`.
 # A publisher matches on owner AND repo. `catincloudlabs` (no hyphen) is a USER
-# account, not an organisation - `.github/CODEOWNERS` says the same - and naming
+# account, not an organisation - `.github/CODEOWNERS` says the same, and its
+# `*` line is the name's home, which `build`'s signer step reads - and naming
 # it here by mistake fails at upload: after a tag is cut, having built and
 # tested green. Until 2026-09-07 this comment called it "a DIFFERENT
 # organisation" and added what else the account holds; the first was wrong and
@@ -122,19 +123,26 @@ jobs:
       # KEY OF THE MAINTAINER'S ACCOUNT (#266). README.md, "Verifying a
       # release", asks a reader to make this check before trusting the file;
       # this makes the release make it too. It needs no tag, so it runs on
-      # every run of `build`, and a pull request that adds a key the account
-      # does not list goes red before it merges, not at the next release.
+      # every run of `build`: a pull request that adds a key the account does
+      # not list shows red on its own page, not at the next release. `build`
+      # is not a required check, so that red is seen and does not by itself
+      # block the merge.
       #
       # THE ACCOUNT is the one owner of `*` in `.github/CODEOWNERS`, read
-      # rather than written here, so the name has one home. Anything else on
-      # that line (no `*` line, two of them, two owners, a team) is refused.
+      # rather than written here. No `*` line, two of them, two owners, or a
+      # team is refused here; an organisation's name passes this read and is
+      # refused by the API's answer.
       #
-      # A LINE OF THE FILE is read as ssh-keygen(1) lays it out: principals,
-      # then options if any (`namespaces=`, `valid-before=`), then the key
-      # type, then the key. The key is the first field after the principals
-      # that starts `ssh-`, `ecdsa-` or `sk-`, with the field after it; a line
-      # with neither is refused. Type and key are compared, as one string,
-      # with the first two fields of each `key` GitHub returns. Principals,
+      # A LINE OF THE FILE is read as ssh-keygen(1) reads it: principals, then
+      # options if any (`namespaces=`, `valid-before=`), then the key type,
+      # then the key, with double quotes honoured, so a quoted field is one
+      # field whatever spaces it holds. As in ssh-keygen, the key type is the
+      # second field or, after options, the third; a line with neither, or
+      # with a quote left open, is refused. Splitting on spaces alone would
+      # read a key written INSIDE a quoted option and pass a line whose real
+      # key is another (cold review on #286). Type and key are compared, as
+      # one string, with the first two fields of each `key` GitHub returns,
+      # and a type or key holding a quote is refused. Principals,
       # options and comments are not compared, so a RETIRED key, which keeps
       # its line with `valid-before`, still has to be registered, as the
       # file's header already requires. One direction only: the account may
@@ -150,6 +158,8 @@ jobs:
       #
       # WHAT IT DOES NOT PROVE, the same as the step below: this step comes
       # from the tagged tree, so whoever can cut a `v*` tag could edit it too.
+      # So does the account's name: a pull request that changes both the
+      # owner of `*` and this file passes here, and only review catches it.
       # The stranger's anchor is still the account's key on GitHub, checked by
       # the stranger.
       - name: Every key in .github/allowed_signers is a signing key GitHub lists for the account
@@ -181,12 +191,27 @@ jobs:
             exit 1
           fi
           FOUND=$(awk '
+            function fields(s,   i, c, q, cur) {
+              n = 0; q = 0; cur = ""
+              for (i = 1; i <= length(s); i++) {
+                c = substr(s, i, 1)
+                if (c == "\"") q = !q
+                if (!q && (c == " " || c == "\t")) {
+                  if (cur != "") { F[++n] = cur; cur = "" }
+                } else cur = cur c
+              }
+              if (cur != "") F[++n] = cur
+              return !q
+            }
             /^[[:space:]]*(#|$)/ { next }
             {
-              for (i = 2; i < NF; i++) {
-                if ($i ~ /^(ssh-|ecdsa-|sk-)/) { print NR "\t" $i " " $(i + 1); next }
+              split("", F); k = 0
+              if (fields($0)) {
+                if (n >= 3 && F[2] ~ /^(ssh-|ecdsa-|sk-)/) k = 2
+                else if (n >= 4 && F[3] ~ /^(ssh-|ecdsa-|sk-)/) k = 3
               }
-              print NR "\t"
+              if (k == 0 || (F[k] F[k + 1]) ~ /"/) print NR "\t"
+              else print NR "\t" F[k] " " F[k + 1]
             }' "${SIGNERS}")
           if [ -z "${FOUND}" ]; then
             echo "::error file=${SIGNERS}::The file holds no key, so there is nothing to compare and nothing a tag could verify against."

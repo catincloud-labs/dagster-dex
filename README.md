@@ -496,6 +496,8 @@ signature added now would vouch for them after the fact, not at their release.
 To check one, with git 2.34 or newer and OpenSSH 8.8 or newer, put the version
 you installed in place of `vX.Y.Z`:
 
+<!-- copy, kept independent on purpose: the account name below is the owner of `*` in .github/CODEOWNERS, which publish.yml's signer step reads. It stays written out here because a reader runs this command to check the tree, so it must not be read from the tree it checks. Change both together. -->
+
 ```bash
 git clone https://github.com/catincloud-labs/dagster-dex
 cd dagster-dex
@@ -521,6 +523,6 @@ git -c gpg.ssh.allowedSignersFile=.github/allowed_signers tag -v vX.Y.Z
 - **The release workflow runs the same checks first.** Its `build` job checks
   that every key in the file is a signing key GitHub lists for the account,
   then verifies the tag and the name inside it, before it runs a test or
-  builds anything, and a release that fails either stops before anything is
-  uploaded. The workflow comes from the tagged commit, as the file does, so
+  builds anything, and a release that fails either check stops before
+  anything is uploaded. The workflow comes from the tagged commit, as the file does, so
   it does not stand in for your own check of the key.
