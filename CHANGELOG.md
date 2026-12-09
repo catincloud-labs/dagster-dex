@@ -52,6 +52,14 @@ major if you depend on the contract.
   hold each to exactly those tests. The two class names are new public surface, so
   the release that carries them is a minor, and **a consumer that uses them
   pins that minor**, since an older one has neither.
+- **A daily run checks this package against the newest of dbt's published
+  spelling** (`.github/workflows/dbt-newest.yml`, #257, under #250's rulings
+  7.1, 7.2 and 8.2). Every pull request checks it against pinned revisions;
+  this run reads `dbt-labs/dbt-jsonschema`'s default branch head, dbt-utils'
+  latest release and dbt-adapters' latest release instead. It is red-only,
+  and a red opens one issue labelled `upstream:dbt`, as does a failure of
+  the `upstream main` run to fetch dbt's pinned schemas (#256's ruling).
+  Nothing here ships in the wheel, so a consumer sees no difference.
 
 ### Changed
 

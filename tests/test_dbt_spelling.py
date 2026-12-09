@@ -43,6 +43,7 @@ import dataclasses
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 from collections import Counter
 from collections.abc import Callable
@@ -78,7 +79,10 @@ REGISTRY = loader.load(PATH)
 
 #: The fields each entry of a section must carry, and their types.
 REQUIRED = {
-    "pins": {"name": str, "holds": str, "source": str, "repository": str, "revision": str, "path": str, "sha256": str},
+    "pins": {
+        "name": str, "holds": str, "source": str, "newest": str,
+        "repository": str, "revision": str, "path": str, "sha256": str,
+    },
     "kept": {"spelling": str, "kind": str, "places": list, "read_by": str, "reads": str},
     "ignored": {"spelling": str, "kind": str, "places": list, "reason": str},
     "exempt": {
@@ -100,6 +104,7 @@ MARKABLE = {"key", "value", "default"}
 CLASSIFYING = {
     ("pins", "holds"): {"schema", "definition"},
     ("pins", "source"): {"github", "pypi"},
+    ("pins", "newest"): {"head", "release"},
     ("kept", "kind"): {"key", "value", "default", "test", "input", "form"},
     ("ignored", "kind"): {"key", "input"},
     ("exempt", "part"): {"builders_defaults", "older_semantic_spelling"},
@@ -451,9 +456,10 @@ def test_the_parser_reads_each_kept_spelling_where_the_list_says(entry, place):
 
 @pytest.fixture(scope="module")
 def published() -> dict[str, str]:
-    """Each pin's text, fetched at its revision and checked against its sha256."""
+    """Each pin's text, fetched at its revision and checked against its sha256,
+    or at the newest where the daily run says so (#257)."""
 
-    return dbt_spelling.pinned(REGISTRY["pins"])
+    return dbt_spelling.published(REGISTRY["pins"])
 
 
 @pytest.fixture
@@ -474,11 +480,13 @@ def _definitions(texts: dict[str, str]) -> dict[str, list[str]]:
 
 
 def test_every_key_the_schemas_allow_where_a_kept_key_is_read_is_on_a_list(schemas):
-    assert dbt_spelling.read_side(REGISTRY, schemas) == []
+    findings = dbt_spelling.read_side(REGISTRY, schemas)
+    assert findings == [], dbt_spelling.report(findings)
 
 
 def test_every_parameter_of_a_kept_test_is_on_a_list(definitions):
-    assert dbt_spelling.inputs(REGISTRY, _definitions(definitions)) == []
+    findings = dbt_spelling.inputs(REGISTRY, _definitions(definitions))
+    assert findings == [], dbt_spelling.report(findings)
 
 
 def test_a_fetched_file_whose_sha256_is_not_its_pins_is_refused():
@@ -573,3 +581,180 @@ def test_the_input_comparison_is_red_on_a_planted_definition(definitions, plant,
     planted = dict(definitions)
     plant(planted)
     assert expected in dbt_spelling.inputs(REGISTRY, _definitions(planted))
+
+
+# --- The newest, read by the daily run (#257) -----------------------------------
+
+SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def _pin(name: str) -> dict[str, Any]:
+    return dict(next(pin for pin in REGISTRY["pins"] if pin["name"] == name))
+
+
+def _release(*files: str) -> bytes:
+    return json.dumps({"info": {"version": "9.9.9"}, "urls": [
+        {"filename": name, "packagetype": "bdist_wheel" if name.endswith(".whl") else "sdist", "url": f"https://f/{name}"}
+        for name in files
+    ]}).encode()
+
+
+def _refused_host(url: Any) -> bytes:
+    raise OSError("HTTP Error 503")
+
+
+@pytest.mark.parametrize(
+    ("name", "answer"),
+    [
+        pytest.param("latest", _refused_host, id="a host refusing"),
+        pytest.param("dbt-adapters", lambda url: b"<html>", id="an answer that is not the release's JSON"),
+        pytest.param("dbt-adapters", lambda url: _release("other-1.0.whl"), id="a release without the file"),
+    ],
+)
+def test_a_fetch_that_fails_raises_fetch_failed_naming_the_pin(monkeypatch, name, answer):
+    """The name the filer keys a fetch failure on, apart from a check's red,
+    with the pin and the revision it reads out of the message."""
+
+    monkeypatch.setattr(dbt_spelling, "_FAILED", {})
+    monkeypatch.setattr(dbt_spelling, "fetch_url", answer)
+    with pytest.raises(dbt_spelling.FetchFailed, match=rf"^pin '{name}': \S+ \S+ at {_pin(name)['revision']}: "):
+        dbt_spelling.fetch(_pin(name))
+
+
+def test_a_fetch_that_failed_is_raised_again_and_not_tried_again(monkeypatch):
+    """A hanging host costs one pin's attempts, not those once per test that
+    reads it (#278's cold review, finding 1)."""
+
+    monkeypatch.setattr(dbt_spelling, "_FAILED", {})
+    tried: list[str] = []
+    monkeypatch.setattr(dbt_spelling, "fetch_url", lambda url: tried.append(url) or _refused_host(url))
+    for _ in range(2):
+        with pytest.raises(dbt_spelling.FetchFailed, match="HTTP Error 503"):
+            dbt_spelling.fetch(_pin("latest"))
+    assert len(tried) == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        pytest.param("dbt-adapters", _release("x.whl"), id="an archive without its member"),
+        pytest.param("latest", b"<html>", id="a schema that is not JSON"),
+    ],
+)
+def test_a_file_that_arrives_and_cannot_be_read_raises_fetch_failed(name, data):
+    """#278's cold review, finding 2: dbt moving a member out of its wheel
+    is one red naming the pin, not one per test the fixture stops."""
+
+    with pytest.raises(dbt_spelling.FetchFailed, match=rf"^pin '{name}': "):
+        dbt_spelling.member_text(_pin(name), data)
+
+
+def test_published_reads_each_pin_where_the_newest_file_says_unchecked(monkeypatch, tmp_path):
+    revisions = tmp_path / "revisions.json"
+    revisions.write_text(json.dumps({"latest": {"revision": SHA}, "dbt-adapters": {"revision": "9.9.9", "path": "x-9.9.9.whl"}}), encoding="utf-8")
+    monkeypatch.setenv(dbt_spelling.NEWEST, str(revisions))
+    fetched: list[tuple[str, str]] = []
+    monkeypatch.setattr(dbt_spelling, "fetch", lambda pin: fetched.append((pin["revision"], pin["path"])) or b"{}")
+    monkeypatch.setattr(dbt_spelling, "member_text", lambda pin, data: data.decode())
+    assert dbt_spelling.published([_pin("latest"), _pin("dbt-adapters")]) == {"latest": "{}", "dbt-adapters": "{}"}
+    assert fetched == [(SHA, _pin("latest")["path"]), ("9.9.9", "x-9.9.9.whl")]
+    with pytest.raises(LookupError, match="no revision for the pin 'dbt-utils'"):
+        dbt_spelling.published([_pin("dbt-utils")])
+
+
+def _resolver(monkeypatch: pytest.MonkeyPatch, git: dict[str, str], release: str = "1.5.0") -> list[list[str]]:
+    """`git ls-remote` answering from `git` (ref -> sha), `gh` naming
+    `release`, PyPI one wheel; each call, and each URL read, is recorded."""
+
+    calls: list[list[str]] = []
+
+    def run(*argv: str) -> str:
+        calls.append(list(argv))
+        if argv[0] == "gh":
+            return f"{release}\n"
+        return "".join(f"{git[ref]}\t{ref}\n" for ref in argv[3:] if ref in git)
+
+    def fetch_url(url: str) -> bytes:
+        calls.append(["url", url])
+        return _release("dbt_adapters-9.9.9-py3-none-any.whl", "dbt_adapters-9.9.9.tar.gz")
+
+    monkeypatch.setattr(dbt_spelling, "_run", run)
+    monkeypatch.setattr(dbt_spelling, "fetch_url", fetch_url)
+    return calls
+
+
+def test_the_newest_of_each_pin_is_resolved_as_its_newest_field_says(monkeypatch):
+    """`head` is the default branch's head, read once for both schemas;
+    `release` is the latest release, on GitHub or PyPI; a ref given in its
+    place is read instead, and an empty one is none."""
+
+    calls = _resolver(monkeypatch, {"HEAD": SHA, "refs/tags/1.5.0": "b" * 40, "refs/tags/1.3.0": "c" * 40})
+    found = dbt_spelling.newest(REGISTRY["pins"], {"dbt-labs/dbt-jsonschema": ""})
+    assert {name: found[name]["revision"] for name in found} == {
+        "latest": SHA, "latest_fusion": SHA, "dbt-utils": "1.5.0", "dbt-adapters": "9.9.9",
+    }
+    assert found["dbt-adapters"]["path"] == "dbt_adapters-9.9.9-py3-none-any.whl"
+    assert found["latest"]["pinned"] == _pin("latest")["revision"]
+    assert sum(call[:2] == ["git", "ls-remote"] and "HEAD" in call for call in calls) == 1
+    assert ["url", "https://pypi.org/pypi/dbt-adapters/json"] in calls
+
+
+def test_a_ref_given_is_read_in_place_of_the_newest(monkeypatch):
+    """A full sha as written; a tag peeled to its commit; a release tag
+    checked to exist; a PyPI release by its version."""
+
+    other = "d" * 40
+    calls = _resolver(monkeypatch, {"refs/tags/v2": "e" * 40, "refs/tags/v2^{}": other, "refs/tags/1.3.0": "c" * 40})
+    at = {"dbt-labs/dbt-jsonschema": SHA, "dbt-labs/dbt-utils": "1.3.0", "dbt-adapters": "1.2.3"}
+    found = dbt_spelling.newest([_pin("latest"), _pin("dbt-utils"), _pin("dbt-adapters")], at)
+    assert [found[name]["revision"] for name in ("latest", "dbt-utils", "dbt-adapters")] == [SHA, "1.3.0", "9.9.9"]
+    assert ["url", "https://pypi.org/pypi/dbt-adapters/1.2.3/json"] in calls
+    assert not any(call[:1] == ["gh"] for call in calls)
+    assert dbt_spelling.newest([_pin("latest")], {"dbt-labs/dbt-jsonschema": "v2"})["latest"]["revision"] == other
+
+
+@pytest.mark.parametrize(
+    ("pin", "at", "release", "expected"),
+    [
+        pytest.param("dbt-utils", "0.0.0", "1.5.0", "has no branch or tag named '0.0.0'", id="a ref that names nothing"),
+        pytest.param("dbt-utils", "", "", "answered no latest release", id="no latest release"),
+    ],
+)
+def test_the_resolver_refuses_what_it_cannot_find(monkeypatch, pin, at, release, expected):
+    _resolver(monkeypatch, {}, release)
+    with pytest.raises(LookupError, match=expected):
+        dbt_spelling.newest([_pin(pin)], {str(_pin(pin)["repository"]): at})
+
+
+def test_the_resolver_refuses_a_release_without_exactly_one_wheel(monkeypatch):
+    _resolver(monkeypatch, {})
+    monkeypatch.setattr(dbt_spelling, "fetch_url", lambda url: _release("dbt_adapters-9.9.9.tar.gz"))
+    with pytest.raises(LookupError, match="publishes 0 wheels, not one"):
+        dbt_spelling.newest([_pin("dbt-adapters")], {})
+
+
+#: Every tracked file that writes `NEWEST`'s name, a name one file sets and
+#: another reads (#249, ruling 1.3). The workflows that set it are the daily
+#: run against the newest and the run against exmergo/dex's `main` on a
+#: dispatch that forces a fetch to fail; no other reads dbt unchecked, so a
+#: pull request's run never does. `AGENTS.md` sets it in its reproduction
+#: command, and the rest name it. Counted rather than written again, so a
+#: rename in one file is red against every other.
+WRITES_NEWEST = {
+    ".github/workflows/dbt-newest.yml", ".github/workflows/upstream-main.yml",
+    "AGENTS.md", "docs/design/verification.md", "scripts/dbt_spelling.py",
+}
+
+
+def test_every_file_that_names_the_newest_names_it_as_this_module_does():
+    tracked = subprocess.run(["git", "ls-files"], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout.split()
+    assert "scripts/dbt_spelling.py" in tracked, "git listed no tracked file"
+    writing = {name for name in tracked if dbt_spelling.NEWEST in _text(REPO_ROOT / name)}
+    assert writing == WRITES_NEWEST
+
+
+def _text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""

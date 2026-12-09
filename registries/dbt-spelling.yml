@@ -37,7 +37,9 @@
 #
 # A pin moves only in the change that applies a ruling on a red from the
 # daily run against the newest, and a key that joins the kept list moves the
-# schema pin in the same change (#250, ruling 8.3).
+# schema pin in the same change (#250, ruling 8.3). A pin's `newest` says what
+# that run reads in its place (#250, ruling 8.2): `head`, its repository's
+# default branch head, or `release`, its latest release on GitHub or PyPI.
 #
 # `exempt`, at the end, is the write side's one recorded exemption, in its
 # two parts (#250, rulings 1.2, 4.1 and 6.6; #256, comment 7560951802). What
@@ -55,6 +57,7 @@ pins:
   - name: latest
     holds: schema
     source: github
+    newest: head
     repository: dbt-labs/dbt-jsonschema
     revision: 6a401244651d3b5e0fd2f7cfcfb120187118edb4
     path: schemas/latest/dbt_yml_files-latest.json
@@ -62,6 +65,7 @@ pins:
   - name: latest_fusion
     holds: schema
     source: github
+    newest: head
     repository: dbt-labs/dbt-jsonschema
     revision: 6a401244651d3b5e0fd2f7cfcfb120187118edb4
     path: schemas/latest_fusion/dbt_yml_files-latest-fusion.json
@@ -69,6 +73,7 @@ pins:
   - name: dbt-utils
     holds: definition
     source: github
+    newest: release
     repository: dbt-labs/dbt-utils
     revision: 1.4.2
     path: macros/generic_tests/unique_combination_of_columns.sql
@@ -76,6 +81,7 @@ pins:
   - name: dbt-adapters
     holds: definition
     source: pypi
+    newest: release
     repository: dbt-adapters
     revision: 1.25.0
     path: dbt_adapters-1.25.0-py3-none-any.whl

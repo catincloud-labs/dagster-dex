@@ -14,8 +14,28 @@ runs it on every pull request (#250, rulings 6.1, 6.3 and 7.4).
 here: `latest_fusion` holds bytes outside ASCII, which this repository refuses.
 Each file is fetched at its pinned revision and checked against the sha256
 recorded beside its pin before anything reads it. `fetch` takes any revision
-and checks nothing, so a run against the newest (#257) reuses it; `pinned`
-is the checked read.
+and checks nothing; `pinned` is the checked read.
+
+**The newest** (#250, rulings 7.1 and 8.2; #257). `.github/workflows/dbt-newest.yml`
+runs the same checks daily against the newest of each input, which moves, so
+it is read unchecked: `newest` resolves each pin's newest revision (`head`, a
+default branch's head; `release`, the latest release on GitHub or PyPI) and
+this module's command line writes them to a file. Where the environment
+variable `NEWEST` names that file, `published` reads each pin there, and
+otherwise it is `pinned`. The tests read through `published`.
+
+**A fetch that fails raises `FetchFailed`, naming the pin and the revision**,
+as a file whose sha256 is not its pin's raises `PinMismatch`. A file that
+arrives and cannot be read as its pin says, a wheel without its member or a
+schema that is not JSON, is a `FetchFailed` too. A fetch that failed is not
+tried again in the same process: its `FetchFailed` is raised again, so a host
+that hangs costs one pin's `ATTEMPTS` per loaded copy of this module, about
+three minutes, rather than that once per test that reads it (#278's cold
+review, finding 1). Neither is a check's red: the
+filer behind the scheduled runs, `scripts/file_upstream_red.py`, reads either
+name in a red and files it apart from the checks' reds (#256, comment
+7562348618). A check that finds a disagreement writes each finding on its own
+line, opening with `FINDING`, which the filer keys on.
 
 **The comparisons are pure functions of what they are handed**, so a test can
 hand them a planted copy of a schema or a definition after the sha256 check
@@ -54,14 +74,19 @@ has such a pair at a place this reads.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import http.client
 import io
 import json
+import os
 import re
+import subprocess
+import sys
 import time
 import urllib.request
 import zipfile
+from pathlib import Path
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -73,9 +98,29 @@ from jsonschema.validators import validator_for
 _GITHUB_RAW = "https://raw.githubusercontent.com/{repository}/{revision}/{path}"
 _PYPI_RELEASE = "https://pypi.org/pypi/{repository}/{revision}/json"
 
+_PYPI_LATEST = "https://pypi.org/pypi/{repository}/json"
+
 #: How often a fetch is tried before its failure is the run's. A transient
 #: refusal from a host is not dbt moving.
 ATTEMPTS = 3
+
+#: The environment variable naming a file of revisions to read each pin at in
+#: place of its own, unchecked (#257). `published` reads it; every tracked
+#: file that writes the name is counted in `tests/test_dbt_spelling.py`
+#: (`WRITES_NEWEST`), which a rename here turns red.
+NEWEST = "DBT_SPELLING_NEWEST"
+
+#: What opens each line a check writes for one finding, in its assertion's
+#: message. `scripts/file_upstream_red.py` holds the same string, and
+#: `tests/test_file_upstream_red.py` holds the two equal.
+FINDING = "dbt finding:"
+
+#: A commit, written out in full.
+_SHA = re.compile(r"[0-9a-f]{40}")
+
+#: Each fetch that failed in this process, by pin, revision and path, as the
+#: message its `FetchFailed` carried: raised again rather than tried again.
+_FAILED: dict[tuple[str, str, str], str] = {}
 
 #: A test's definition in Jinja: `{% test <name>(<parameters>) %}`.
 _TEST_DEFINITION = re.compile(r"\{%-?\s*test\s+(\w+)\s*\((.*?)\)\s*-?%\}", re.DOTALL)
@@ -83,6 +128,16 @@ _TEST_DEFINITION = re.compile(r"\{%-?\s*test\s+(\w+)\s*\((.*?)\)\s*-?%\}", re.DO
 
 class PinMismatch(Exception):
     """A fetched file whose sha256 is not the one recorded with its pin."""
+
+
+class FetchFailed(Exception):
+    """A pin's file that could not be fetched: its message opens `pin '<name>':`."""
+
+
+def report(findings: Iterable[str]) -> str:
+    """`findings` as an assertion message: one line each, opening with `FINDING`."""
+
+    return "\n".join(f"{FINDING} {finding}" for finding in findings)
 
 
 def fetch_url(url: str) -> bytes:
@@ -106,9 +161,31 @@ def fetch(pin: Mapping[str, Any], revision: str | None = None) -> bytes:
     file's bytes; `member` names the file inside it, read by `member_text`.
     At another revision a `pypi` pin's `path` names another file, so a caller
     reading the newest release passes `path` through a pin of its own.
+
+    Whatever stops the file arriving, a host's refusal after `ATTEMPTS`, an
+    answer that is not the release's JSON, or a release without the file, is
+    raised as `FetchFailed`.
     """
 
     at = revision or str(pin["revision"])
+    tried = (str(pin["name"]), at, str(pin["path"]))
+    if tried in _FAILED:
+        raise FetchFailed(_FAILED[tried])
+    try:
+        return _fetch(pin, at)
+    except (OSError, http.client.HTTPException, ValueError, LookupError, TypeError) as exc:
+        _FAILED[tried] = _failure(pin, at, exc)
+        raise FetchFailed(_FAILED[tried]) from exc
+
+
+def _failure(pin: Mapping[str, Any], at: str, exc: Exception) -> str:
+    """A `FetchFailed` message: `pin '<name>': <repository> <path> at <revision>: <why>`.
+    `scripts/file_upstream_red.py` reads the pin and the revision out of it."""
+
+    return f"pin {pin['name']!r}: {pin['repository']} {pin['path']} at {at}: {exc!r}"
+
+
+def _fetch(pin: Mapping[str, Any], at: str) -> bytes:
     if pin["source"] == "github":
         return fetch_url(_GITHUB_RAW.format(repository=pin["repository"], revision=at, path=pin["path"]))
     release = json.loads(fetch_url(_PYPI_RELEASE.format(repository=pin["repository"], revision=at)))
@@ -135,18 +212,131 @@ def checked(pin: Mapping[str, Any], data: bytes) -> bytes:
 
 
 def member_text(pin: Mapping[str, Any], data: bytes) -> str:
-    """The text a pin is read for: its `member` inside an archive, or the file."""
+    """The text a pin is read for: its `member` inside an archive, or the file.
 
-    if "member" in pin:
-        with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            return archive.read(str(pin["member"])).decode("utf-8")
-    return data.decode("utf-8")
+    A file that cannot be read so, an archive without the member or text that
+    is not UTF-8, or a schema that is not JSON, raises `FetchFailed`: the file
+    arrived, and what arrived is not what the pin says it holds.
+    """
+
+    try:
+        if "member" in pin:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                return archive.read(str(pin["member"])).decode("utf-8")
+        text = data.decode("utf-8")
+        if pin.get("holds") == "schema":
+            json.loads(text)
+        return text
+    except (KeyError, zipfile.BadZipFile, ValueError) as exc:
+        raise FetchFailed(_failure(pin, str(pin["revision"]), exc)) from exc
 
 
 def pinned(pins: Iterable[Mapping[str, Any]]) -> dict[str, str]:
     """Each pin's text by its name, fetched at its revision and checked first."""
 
     return {str(pin["name"]): member_text(pin, checked(pin, fetch(pin))) for pin in pins}
+
+
+def published(pins: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """Each pin's text by its name: `pinned`, unless `NEWEST` names a file of
+    revisions, when each pin is read at its revision there, unchecked."""
+
+    path = os.environ.get(NEWEST)
+    if not path:
+        return pinned(pins)
+    revisions = json.loads(Path(path).read_text(encoding="utf-8"))
+    return {str(pin["name"]): member_text(pin, fetch(pin)) for pin in at_revisions(pins, revisions)}
+
+
+def at_revisions(pins: Iterable[Mapping[str, Any]], revisions: Mapping[str, Mapping[str, str]]) -> list[dict[str, Any]]:
+    """Each pin, moved to its revision in `revisions`, and to its `path` there
+    when one is given. A pin `revisions` does not name is refused, so a run
+    said to read the newest never reads a pin in its place."""
+
+    moved: list[dict[str, Any]] = []
+    for pin in pins:
+        name = str(pin["name"])
+        if name not in revisions:
+            raise LookupError(f"{NEWEST} names no revision for the pin {name!r}; nothing was compared")
+        given = revisions[name]
+        moved.append({**pin, "revision": given["revision"], "path": given.get("path", pin["path"])})
+    return moved
+
+
+# --- The newest ------------------------------------------------------------------
+
+def _run(*argv: str) -> str:
+    return subprocess.run(list(argv), capture_output=True, text=True, timeout=120, check=True).stdout
+
+
+def commit_of(repository: str, ref: str) -> str:
+    """The commit `ref` names in `repository` on GitHub: `HEAD`, a branch, or a
+    tag, peeled, read with `git ls-remote`; a full sha is taken as written,
+    and a fetch at it is what finds it absent. Nothing found is refused."""
+
+    if _SHA.fullmatch(ref):
+        return ref
+    wanted = ["HEAD"] if ref == "HEAD" else [f"refs/heads/{ref}", f"refs/tags/{ref}^{{}}", f"refs/tags/{ref}"]
+    listed = dict(line.split("\t")[::-1] for line in _run("git", "ls-remote", f"https://github.com/{repository}", *wanted).splitlines() if "\t" in line)
+    found = [listed[name] for name in wanted if name in listed]
+    if not found:
+        raise LookupError(f"{repository} has no branch or tag named {ref!r}")
+    return found[0]
+
+
+def latest_release(repository: str) -> str:
+    """The tag of `repository`'s latest release on GitHub, read with `gh`."""
+
+    tag = _run("gh", "api", f"repos/{repository}/releases/latest", "--jq", ".tag_name").strip()
+    if not tag:
+        raise LookupError(f"{repository} answered no latest release")
+    return tag
+
+
+def pypi_release(repository: str, version: str | None) -> dict[str, str]:
+    """A release of `repository` on PyPI, the latest unless `version` names
+    one, as its version and its one wheel's file name."""
+
+    url = _PYPI_RELEASE.format(repository=repository, revision=version) if version else _PYPI_LATEST.format(repository=repository)
+    release = json.loads(fetch_url(url))
+    wheels = [str(file["filename"]) for file in release["urls"] if file["packagetype"] == "bdist_wheel"]
+    if len(wheels) != 1:
+        raise LookupError(f"{repository} {release['info']['version']} publishes {len(wheels)} wheels, not one")
+    return {"revision": str(release["info"]["version"]), "path": wheels[0]}
+
+
+def _resolve(pin: Mapping[str, Any], ref: str | None) -> dict[str, str]:
+    """`pin`'s newest revision, or the one `ref` names, checked to exist."""
+
+    repository = str(pin["repository"])
+    if pin["source"] == "pypi":
+        return pypi_release(repository, ref)
+    if pin["newest"] == "head":
+        return {"revision": commit_of(repository, ref or "HEAD")}
+    tag = ref or latest_release(repository)
+    commit_of(repository, tag)
+    return {"revision": tag}
+
+
+def newest(pins: Iterable[Mapping[str, Any]], at: Mapping[str, str]) -> dict[str, dict[str, str]]:
+    """Each pin's newest revision by its name, with what it was pinned at.
+
+    `at` names a ref by repository, read in place of the newest, so a
+    dispatch can read a revision of its choosing. Pins sharing a repository
+    are resolved once, so both schemas are read at one commit.
+    """
+
+    by_repository: dict[str, dict[str, str]] = {}
+    found: dict[str, dict[str, str]] = {}
+    for pin in pins:
+        repository = str(pin["repository"])
+        if repository not in by_repository:
+            by_repository[repository] = _resolve(pin, at.get(repository))
+        found[str(pin["name"])] = {
+            **by_repository[repository], "pinned": str(pin["revision"]),
+            "repository": repository, "source": str(pin["source"]),
+        }
+    return found
 
 
 # --- Places --------------------------------------------------------------------
@@ -476,3 +666,41 @@ def unused(found: Iterable[Refusal], exempt: Sequence[Mapping[str, Any]]) -> lis
                 if value not in values
             )
     return findings
+
+
+# --- The command line ------------------------------------------------------------
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Write each pin's newest revision to `--out`, as `published` reads it.
+
+    Run by `.github/workflows/dbt-newest.yml` before its checks. A ref the
+    run is given (`--at <repository>=<ref>`) is read in place of that
+    repository's newest; an empty ref is no ref. `--pin <name>` resolves only
+    the pins it names, as a run that reads only those passes. Anything it cannot resolve
+    ends the run before a check, and the filer reads that as a run with no
+    result.
+    """
+
+    parser = argparse.ArgumentParser(description="Resolve the newest of dbt's published files.")
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--at", action="append", default=[], metavar="REPOSITORY=REF")
+    parser.add_argument("--pin", action="append", default=[], metavar="NAME", help="resolve only these pins")
+    args = parser.parse_args(argv)
+    at = dict(item.split("=", 1) for item in args.at)
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import load_registry  # the loader beside this file, read only by the command line
+
+    registry = load_registry.load(load_registry.REGISTRIES / "dbt-spelling.yml")
+    pins = [pin for pin in registry["pins"] if not args.pin or pin["name"] in args.pin]
+    if args.pin and len(pins) != len(set(args.pin)):
+        raise LookupError(f"--pin names a pin the registry does not hold: {sorted(args.pin)}")
+    found = newest(pins, at)
+    args.out.write_text(json.dumps(found, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    for name, revision in sorted(found.items()):
+        print(f"{name}: {revision['repository']} {revision['revision']} (pinned {revision['pinned']})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

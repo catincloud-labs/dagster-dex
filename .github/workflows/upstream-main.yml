@@ -8,7 +8,9 @@ name: upstream main
 # judge a release against whatever `main` is this morning, and says nothing when
 # they pass. Green is reported nowhere. Red opens ONE issue here, labelled
 # `upstream:dex` and `area:ci`, quoting the failing assertion and the upstream commit range
-# since the last green run of THIS workflow.
+# since the last green run of THIS workflow. A red that is a failure to read
+# dbt's schemas files under `upstream:dbt` instead, as the paragraph on dbt
+# below says.
 #
 # WHY A SEPARATE FILE, AND NOT A JOB IN `checks.yml`. Three reasons, each one a
 # thing that would otherwise be false:
@@ -18,7 +20,7 @@ name: upstream main
 #     the rulesets names it.
 #   - `checks.yml` grants `issues: read`, for a reason its own comment states,
 #     and a composite cannot raise its own scope. Filing an issue needs `write`,
-#     declared here and nowhere else.
+#     declared here and in `dbt-newest.yml` only.
 #   - `tests/test_pin_coherence.py` counts `exmergo-dex-core==` and `~=` sites
 #     per file. The spec below is a git URL and carries neither operator, so the
 #     guard does not see it - correctly: it is not a pin. It IS a second install
@@ -44,6 +46,19 @@ name: upstream main
 # The sha is resolved FIRST and the install pins to it, so the commit the issue
 # names is the commit that was tested. Installing `@main` directly would let
 # upstream move between the resolve and the install.
+#
+# dbt's PINNED schemas are fetched here too: `tests/test_dex_bridge.py`
+# validates every edit `write_edits` writes against them (#256). A refusal of
+# an edit exmergo/dex's `main` composes is this file's subject and files under
+# `upstream:dex`. A failure to fetch the schemas is not exmergo/dex's: the
+# fetch raises `FetchFailed` (or `PinMismatch`) naming the pin, and the filer
+# files every red naming either under `upstream:dbt` instead (#256, comment
+# 7562348618; #257). Its forced red is `dbt_schemas_ref` set to
+# `b5a5d67a6530f1b7cd3cb591c23c1ae381367e4f`, a commit of dbt-jsonschema
+# older than its `latest` schema: the run reads dbt there instead of at the
+# pins, and that file's fetch is a 404, keyed `fetch::latest@b5a5d67...`. It is a
+# different pin from `dbt-newest.yml`'s forced fetch red on purpose, so
+# neither absorbs the other. A scheduled run never sets it.
 
 on:
   schedule:
@@ -71,11 +86,15 @@ on:
         description: "package directory inside the monorepo (the stub forces the install-failure red)"
         default: packages/dex-core
         type: string
+      dbt_schemas_ref:
+        description: "dbt-labs/dbt-jsonschema ref to read dbt's schemas at, in place of the pins (forces the schema-fetch red)"
+        default: ""
+        type: string
 
 permissions:
   contents: read
   # `gh issue create`, `gh issue list` and `gh label list`. Declared in this
-  # file only.
+  # file and `dbt-newest.yml` only.
   issues: write
   # `gh run list` and `gh run download`, to read the upstream sha the last
   # green run of this workflow recorded. With an explicit `permissions:` block
@@ -125,6 +144,21 @@ jobs:
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$sha" > "$RUNNER_TEMP/upstream-sha.txt"
 
+      # A dispatch only: dbt's schemas, the only pins this run reads, read at
+      # the ref it names and written where the next step reads them
+      # (`DBT_SPELLING_NEWEST`). Empty, and on every scheduled run, this is
+      # skipped and the next step reads the pins.
+      - name: Resolve the dbt revisions a dispatch names
+        if: inputs.dbt_schemas_ref != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DBT_SCHEMAS_REF: ${{ inputs.dbt_schemas_ref }}
+        run: |
+          uv run --no-project --python 3.13 --with-editable '.[test]' \
+            python scripts/dbt_spelling.py --out "$RUNNER_TEMP/dbt-revisions.json" \
+              --pin latest --pin latest_fusion \
+              --at "dbt-labs/dbt-jsonschema=${DBT_SCHEMAS_REF}"
+
       # `--python 3.13` is the same cross-product cell `engine-ends` names, and
       # moves with it. `DEX_UPSTREAM_CONTRACT_REQUIRED=1` is what makes a broken
       # or missing engine a FAILURE here rather than a green skip: without it,
@@ -139,6 +173,8 @@ jobs:
           DEX_UPSTREAM_CONTRACT_REQUIRED: "1"
           SHA: ${{ steps.upstream.outputs.sha }}
           DIR: ${{ inputs.package_dir || 'packages/dex-core' }}
+          # Empty unless a dispatch named a dbt ref; empty reads the pins.
+          DBT_SPELLING_NEWEST: ${{ inputs.dbt_schemas_ref && format('{0}/dbt-revisions.json', runner.temp) || '' }}
         run: |
           uv run --no-project --python 3.13 --with-editable '.[test]' \
             --with pytest==8.4.1 \
@@ -196,8 +232,11 @@ jobs:
             echo "::notice::no green run of this workflow on main is on record; the range goes unnamed"
           fi
           echo "upstream sha: ${SHA:-<none>}; last green: ${last_green_sha:-<none>}"
+          # `--revisions` names a file only a dispatch with `dbt_schemas_ref`
+          # writes; absent, the filer says the pins were read.
           python3 scripts/file_upstream_red.py \
             --junit "$RUNNER_TEMP/junit.xml" \
             --upstream-sha "$SHA" \
             --last-green-sha "$last_green_sha" \
+            --revisions "$RUNNER_TEMP/dbt-revisions.json" \
             --run-url "$RUN_URL"
