@@ -459,6 +459,17 @@ def to_project_definitions(declarations: ProjectDeclarations) -> Any:
     fail that contract. Adding the tables beside the names would pass it, and
     is not done because explore's orphan down-ranking reads this field and
     #179 did not rule on it.
+
+    **Every single-column key crosses with ``not_null=False``, a difference
+    kept on purpose** (#250, ruling 5.6). exmergo-dex-core's schema-YAML
+    reader reads a column's ``not_null`` test into ``DeclaredKey.not_null``;
+    this package's model makes no not-null claim, and reads ``not_null`` as
+    nothing. Aligning would add a field to the public model and make a
+    column declaring only ``not_null`` a key, while nothing in
+    exmergo-dex-core reads the value back (read for that ruling at
+    ``v1.19.4``, ``0c87baa9``: both lines there that name ``.not_null`` set
+    it). So ``False`` here says no claim was made, not that the column admits
+    nulls. ``tests/test_kept_differences.py`` holds it.
     """
 
     try:
