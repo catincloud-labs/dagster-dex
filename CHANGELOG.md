@@ -66,6 +66,12 @@ major if you depend on the contract.
 - **The documents name the planted formats without counting them** (#249,
   rulings 7.5 and 7.16): `README.md`, the `dagster_dex.planted` docstring,
   `docs/design/implementing-a-format.md` and `docs/design/verification.md`.
+- **The README states which of dbt's spellings the declaration files are
+  read in** (#254, under #250's decision 2): a section under *Pointing dex
+  at your graph* names what is read, not what is written, and links the
+  kept list in `registries/dbt-spelling.yml`. `docs/design/dagster-to-dex.md`
+  points to it in place of a sentence that named `not_null`, which is not
+  read. What the package reads does not change.
 
 ## 1.3.0 - 2026-11-17
 

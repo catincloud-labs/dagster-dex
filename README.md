@@ -106,11 +106,11 @@ without writing it again.
 
 An asset graph carries no keys, joins, sources or semantics, so they are read
 from hand-written YAML: the files under the `declarations:`, `semantics:` and
-`sources:` options. Those files are read as dbt-core spells its properties
-files. What follows is what this package reads, not what it writes. It names
-dbt's current spelling as dbt publishes it, and each older spelling still read;
-it names no dbt release, since no check here runs dbt. No dbt engine other than
-dbt-core is claimed.
+`sources:` options, or the same text carried in an `artifact:`. That YAML is
+read as dbt-core spells its properties files. What follows is what this
+package reads, not what it writes. It names dbt's current spelling as dbt
+publishes it, and each older spelling still read; it names no dbt release,
+since no check here runs dbt. No dbt engine other than dbt-core is claimed.
 
 - **Schema tests.** Under `models`, each model's `name` and `columns`, and
   each column's `name`. A test list sits on a model or on a column under
@@ -127,8 +127,9 @@ dbt-core is claimed.
     under a package prefix such as `dbt_utils.`; no other test from outside
     dbt-core is read.
 
-  `not_null`, and every test not named above, is accepted and read as
-  nothing: a key is declared by a uniqueness test alone.
+  `not_null`, every test not named above, and a test above at a place not
+  named, are accepted and read as nothing: a key is declared by a
+  uniqueness test alone.
 - **`ref()` and `source()`.** A join's `to` reads `ref('<model>')` with one
   argument, and `source('<source>', '<table>')` as `<source>.<table>`. A
   `ref()` naming a package or a version reads as no join, with a note. A
@@ -139,18 +140,18 @@ dbt-core is claimed.
   `semantic_models`, each one's `name`, `model`, `dimensions` and
   `measures`, and each dimension's or measure's `name`, its `expr` where that
   is a bare column name, and its `type`, of which `categorical` is the only
-  value compared. A `type` on a measure is read too, though neither of dbt's
-  schemas allows one there. Under `metrics`, each metric's `name`, its `type`,
-  taken as `simple` where none is written, and the `measure` under its
+  value compared. A `type` on a measure is read too, though no schema dbt
+  publishes allows one there. Under `metrics`, each metric's `name`, its
+  `type`, taken as `simple` where none is written, and the `measure` under its
   `type_params`. **dbt's newer semantic spelling is not read yet**: its keys
   on a model and its columns read as nothing, and a metric written in it
   reads with no measure
   ([#251](https://github.com/catincloud-labs/dagster-dex/issues/251)).
 
-Every key read, with where in a file it is read, and the keys of dbt's
-published schema left unread on purpose, each with its reason, are in
+Every key read, with where in a file it is read, and the keys of the schemas
+dbt publishes left unread on purpose, each with its reason, are in
 [`registries/dbt-spelling.yml`](https://github.com/catincloud-labs/dagster-dex/blob/main/registries/dbt-spelling.yml),
-which a test compares with that schema.
+which a test compares with those schemas.
 
 ## What this is
 
