@@ -16,7 +16,12 @@ output is the input, and `gh` is a callable handed in. What is proved:
   name must say so rather than invent one;
 - the issue arrives with `area:ci` beside `upstream:dex` and opens with a
   `Feeds:` line, while de-duplication reads `upstream:dex` alone, and a
-  repository without `area:ci` still gets its issue (#206).
+  repository without `area:ci` still gets its issue (#206);
+- the dbt run's reds (#257): each files under `upstream:dbt`, de-duplicated
+  against that label alone; a failure to fetch dbt's files is one key per pin,
+  from either run, and goes to `upstream:dbt` from the `upstream main` run
+  too (#256, comment 7562348618); each finding a dbt check writes is a key of
+  its own, read in the form `scripts/dbt_spelling.py` writes it.
 """
 
 from __future__ import annotations
@@ -47,6 +52,7 @@ def _load(name: str) -> ModuleType:
 
 filer = _load("file_upstream_red")
 titles = _load("check_pr_title")
+dbt_spelling = _load("dbt_spelling")
 
 GUARD = "test_every_contract_upstream_ships_is_mixed_in_or_explicitly_declined"
 SHA_A = "2be745c6f2e5a4b743b11fe14048c7601be669f2"
@@ -457,3 +463,169 @@ class TestMain:
         filer.main(["--junit", str(junit), "--run-url", "u", "--dry-run"], gh=fake)
         assert [c[:2] for c in calls] == [["issue", "list"]]
         assert "test(upstream):" in capsys.readouterr().out
+
+
+# --- The dbt run, and dbt's files in the upstream main run (#257) ------------------
+
+_FINDINGS = ["$.models[]: 'x_new' is allowed by latest, and is on neither list", "$.models[]: 'y_new' is allowed by latest_fusion, and is on neither list"]
+
+
+def _findings_case() -> str:
+    """A dbt check's failure, its message as pytest 8.4.1 writes an assertion
+    whose message is `dbt_spelling.report(...)` (read off a local run against
+    dbt-jsonschema `a9ba3c2`), built with that function, so the form the
+    filer reads is the form the checks write."""
+
+    message = f"AssertionError: {dbt_spelling.report(_FINDINGS)}".replace("\n", "\n  ")
+    message += "\nassert [...] == []"
+    return (
+        '<testcase classname="tests.test_dbt_spelling" name="test_read_side" time="0.001">'
+        f'<failure message="{_escape(message)}">E   AssertionError: ...</failure></testcase>'
+    )
+
+
+def _fetch_case(name: str, exception: str = "FetchFailed", pin: str = "latest_fusion") -> str:
+    """A test a failed fetch stopped, as a fixture's teardown error (read off a
+    local run of `tests/test_dex_bridge.py` against dbt-jsonschema `da8efc3`)."""
+
+    message = (
+        f'failed on teardown with "dbt_spelling.{exception}: pin \'{pin}\': dbt-labs/dbt-jsonschema '
+        'schemas/latest_fusion/dbt_yml_files-latest-fusion.json at da8efc3: HTTP Error 404: Not Found"'
+    )
+    return (
+        f'<testcase classname="tests.test_dex_bridge.TestX" name="{name}" time="0.001">'
+        f'<error message="{_escape(message)}">E   dbt_spelling.{exception}: ...</error></testcase>'
+    )
+
+
+def _escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace("\n", "&#10;")
+
+
+def _by_label(open_issues: dict[str, list[dict[str, object]]]):
+    """A `gh` that answers each `issue list` with the open issues of the label it names."""
+
+    calls: list[list[str]] = []
+
+    def fake(argv):
+        calls.append(list(argv))
+        if argv[:2] == ["issue", "list"]:
+            return json.dumps(open_issues.get(argv[argv.index("--label") + 1], []))
+        if argv[:2] == ["label", "list"]:
+            return json.dumps([{"name": n} for n in [*_BOTH_LABELS, "upstream:dbt"]])
+        if argv[:2] == ["issue", "create"]:
+            return "https://github.com/o/r/issues/99\n"
+        raise AssertionError(f"unexpected gh call: {argv}")
+
+    return fake, calls
+
+
+def _created(calls: list[list[str]]) -> dict[str, str]:
+    """Each created issue's body, by its first label."""
+
+    return {
+        _labels_of(c)[0]: Path(c[c.index("--body-file") + 1]).read_text(encoding="utf-8")
+        for c in calls if c[:2] == ["issue", "create"]
+    }
+
+
+class TestTheDbtRun:
+    def test_each_finding_a_dbt_check_writes_is_a_key_of_its_own(self, tmp_path):
+        """A second disagreement arriving while the first's issue is open is
+        news: keyed on the test id it would be absorbed."""
+
+        reds = filer.classify(filer.parse_junit(_write(tmp_path, _findings_case())), "dbt-newest")
+        assert [r.key for r in reds] == [f"tests.test_dbt_spelling::test_read_side::{f}" for f in _FINDINGS]
+        the_plan = filer.plan(reds, {reds[0].key: 31})
+        assert the_plan.new == (reds[1],)
+        text = filer.dbt_body(the_plan, "dbt-newest", {}, "", "u")
+        assert f"```text\n{_FINDINGS[1]}\n```" in text and "is open as #31" in text
+
+    def test_the_upstream_main_run_keys_a_check_on_its_id_alone(self, tmp_path):
+        reds = filer.classify(filer.parse_junit(_write(tmp_path, _findings_case())), "upstream-main")
+        assert [r.key for r in reds] == ["tests.test_dbt_spelling::test_read_side"]
+
+    @pytest.mark.parametrize(
+        ("exception", "prefix", "how"),
+        [("FetchFailed", "fetch", "could not be read"), ("PinMismatch", "mismatch", "did not match its pin")],
+    )
+    def test_a_failed_fetch_is_one_key_per_pin_and_revision_however_many_tests_it_stopped(self, tmp_path, exception, prefix, how):
+        """Keyed on the revision too, so an open red at one revision does not
+        absorb a red at another (#278's cold review, finding 7)."""
+
+        junit = _write(tmp_path, _fetch_case("test_a", exception), _fetch_case("test_b", exception), _fetch_case("test_c", exception, "latest"))
+        reds = filer.classify(filer.parse_junit(junit), "upstream-main")
+        the_plan = filer.plan(reds, {})
+        assert [r.key for r in the_plan.new] == [f"{prefix}::latest_fusion@da8efc3", f"{prefix}::latest@da8efc3"]
+        assert {filer.label_of(r, "upstream-main") for r in reds} == {"upstream:dbt"}
+        assert filer.title(the_plan.new, "", "upstream:dbt").endswith(f"the pin latest_fusion {how}")
+
+    def test_a_fetch_failure_in_upstream_main_files_under_upstream_dbt_and_the_rest_under_upstream_dex(self, tmp_path):
+        """#256's ruling: a failed schema fetch there is not exmergo/dex's."""
+
+        junit = _write(tmp_path, _param_case("b"), _fetch_case("test_a"))
+        fake, calls = _by_label({})
+        filer.main(["--junit", str(junit), "--upstream-sha", SHA_A, "--run-url", "u"], gh=fake)
+        listings = [_labels_of(c) for c in calls if c[:2] == ["issue", "list"]]
+        assert listings == [["upstream:dex"], ["upstream:dbt"]]
+        created = _created(calls)
+        assert set(created) == {"upstream:dex", "upstream:dbt"}
+        assert "fetch::latest_fusion" in created["upstream:dbt"] and "fetch::" not in created["upstream:dex"]
+        assert "the pins in `registries/dbt-spelling.yml`" in created["upstream:dbt"]
+
+    def test_a_label_whose_filing_fails_costs_the_other_label_nothing(self, tmp_path, capsys):
+        """#278's cold review, finding 9: each label is filed on its own, and
+        the run fails when either did not."""
+
+        junit = _write(tmp_path, _param_case("b"), _fetch_case("test_a"))
+        fake, calls = _by_label({})
+
+        def refusing(argv):
+            if argv[:2] == ["issue", "create"] and "upstream:dex" in argv:
+                raise SystemExit("gh issue create failed (1):\nHTTP 502")
+            return fake(argv)
+
+        rc = filer.main(["--junit", str(junit), "--upstream-sha", SHA_A, "--run-url", "u"], gh=refusing)
+        assert rc == 1
+        assert set(_created(calls)) == {"upstream:dbt"}
+        assert "filing under upstream:dex failed" in capsys.readouterr().err
+
+    def test_every_red_of_the_dbt_run_files_under_upstream_dbt_against_that_label_alone(self, tmp_path):
+        """An open `upstream:dex` issue holding the same key absorbs nothing
+        here: each label is de-duplicated on its own."""
+
+        junit = _write(tmp_path, _param_case("b"))
+        key = filer.parse_junit(junit)[0].key
+        fake, calls = _by_label({"upstream:dex": [_issue(5, key)]})
+        filer.main(["--run", "dbt-newest", "--junit", str(junit), "--run-url", "u"], gh=fake)
+        assert [_labels_of(c) for c in calls if c[:2] == ["issue", "list"]] == [["upstream:dbt"]]
+        create = [c for c in calls if c[:2] == ["issue", "create"]]
+        assert len(create) == 1 and _labels_of(create[0]) == ["upstream:dbt", "area:ci"]
+
+    def test_a_dbt_run_that_reached_no_test_is_filed_under_upstream_dbt(self, tmp_path):
+        fake, calls = _by_label({})
+        # The workflow's shape when its resolve step failed: no junit, and a
+        # revisions file named that was never written.
+        filer.main(["--run", "dbt-newest", "--junit", str(tmp_path / "absent.xml"),
+                    "--revisions", str(tmp_path / "absent.json"), "--run-url", "u"], gh=fake)
+        body = _created(calls)["upstream:dbt"]
+        assert filer.NO_RESULTS_KEY in body and "the run resolved none" in body
+
+    def test_a_dbt_title_passes_the_repository_title_rule_and_names_the_pin(self, tmp_path):
+        reds = filer.classify(filer.parse_junit(_write(tmp_path, _fetch_case("test_a"))), "dbt-newest")
+        text = filer.title(reds, "", "upstream:dbt")
+        assert titles.judge(text) == [], text
+        assert text == "test(dbt): dbt's published file for the pin latest_fusion could not be read"
+
+    def test_the_dbt_body_names_each_revision_read_beside_its_pin(self):
+        revisions = {
+            "latest": {"repository": "dbt-labs/dbt-jsonschema", "revision": SHA_B, "pinned": SHA_A},
+            "dbt-utils": {"repository": "dbt-labs/dbt-utils", "revision": "1.4.2", "pinned": "1.4.2"},
+        }
+        text = filer.dbt_body(filer.plan([], {}), "dbt-newest", revisions, "", "u")
+        assert f"- `latest`: dbt-labs/dbt-jsonschema at `{SHA_B}`, pinned at `{SHA_A}`" in text
+        assert "- `dbt-utils`: dbt-labs/dbt-utils at `1.4.2`, the pin's own" in text
+        # The upstream main run names them too when a dispatch chose them,
+        # rather than claiming it read the pins.
+        dispatched = filer.dbt_body(filer.plan([], {}), "upstream-main", revisions, SHA_A, "u")
+        assert f"at `{SHA_B}`, pinned at `{SHA_A}`" in dispatched and "the pins in" not in dispatched
