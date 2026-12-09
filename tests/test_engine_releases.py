@@ -292,20 +292,20 @@ def _swap(texts: dict[str, str], path: str, old: str, new: str) -> dict[str, str
             "value_masked says 1.17.5, and VALUE_MASKED_FROM", id="a constant at another version",
         ),
         pytest.param(
-            lambda t: _swap(t, "tests/test_dex_bridge.py", "SPLICE_FROM = (1, 10)", "SPLICE_FROM = (1, 10)\nREPRINT_FROM = (1, 6)"),
+            lambda t: _swap(t, "tests/test_dex_bridge.py", "FOREIGN_KEY_COVERAGE_FROM = (1, 18, 0)", "FOREIGN_KEY_COVERAGE_FROM = (1, 18, 0)\nREPRINT_FROM = (1, 6)"),
             "REPRINT_FROM in tests/test_dex_bridge.py = (1, 6) is named by no entry", id="a constant with no entry",
         ),
         pytest.param(
-            lambda t: _swap(t, "tests/test_dex_bridge.py", "DECLARE_FROM = (1, 10)", "DECLARED_FROM = (1, 10)"),
-            "maintain_declare names DECLARE_FROM in tests/test_dex_bridge.py, which does not define it", id="an entry naming no constant",
+            lambda t: _swap(t, "tests/test_dex_bridge.py", "PARITY_FROM = (1, 19, 4)", "PARITIES_FROM = (1, 19, 4)"),
+            "reader_parity_marks names PARITY_FROM in tests/test_dex_bridge.py, which does not define it", id="an entry naming no constant",
         ),
         pytest.param(
             lambda t: _swap(t, "tests/test_executor.py", "VALUE_MASKED_FROM = (1, 17, 5)", 'VALUE_MASKED_FROM = "1.17.5"'),
             "VALUE_MASKED_FROM in tests/test_executor.py is not a tuple of integers", id="a constant that is not a tuple",
         ),
         pytest.param(
-            lambda t: _swap(t, "tests/test_dex_bridge.py", "SPLICE_FROM = (1, 10)", "SPLICE_FROM = (1,)"),
-            "reconcile_splices says 1.10.0, and SPLICE_FROM", id="a constant naming a shorter version",
+            lambda t: _swap(t, "tests/test_dex_bridge.py", "FOREIGN_KEY_COVERAGE_FROM = (1, 18, 0)", "FOREIGN_KEY_COVERAGE_FROM = (1,)"),
+            "foreign_key_coverage says 1.18.0, and FOREIGN_KEY_COVERAGE_FROM", id="a constant naming a shorter version",
         ),
     ],
 )
@@ -323,12 +323,12 @@ def test_the_constant_comparison_is_red_on_a_planted_defect(plant, expected):
             "SemanticCatalogViewContract is declined under a condition and named by no entry", id="a conditional entry with no entry",
         ),
         pytest.param(
-            lambda t: t.replace("(`~=1.9`\n#: for the first", "(`~=1.10`\n#: for the first"),
-            "semantic_catalog_contract says 1.9.0, and the comment gives ~=1.10", id="a comment giving another minor",
+            lambda t: t.replace("(`~=1.11`)", "(`~=1.12`)"),
+            "semantic_catalog_source_contract says 1.11.0, and the comment gives ~=1.12", id="a comment giving another minor",
         ),
         pytest.param(
-            lambda t: t.replace("`~=1.11` for the second", "nothing for the second"),
-            "gives 1 minors for 2 conditional entries", id="a comment giving no minor for an entry",
+            lambda t: t.replace("(`~=1.11`)", "(nothing)"),
+            "gives 0 minors for 1 conditional entries", id="a comment giving no minor for an entry",
         ),
         pytest.param(
             lambda t: t.replace('if hasattr(conformance, "SemanticCatalogSourceContract"):\n    _DECLINED', 'if True:\n    _DECLINED'),
@@ -346,6 +346,6 @@ def test_the_declined_comparison_is_red_on_a_planted_defect(plant, expected):
 
 def test_a_contract_declined_by_two_entries_is_red():
     data = copy.deepcopy(REGISTRY)
-    next(entry for entry in data["entries"] if entry["id"] == "placing_project")["declined"] = "SemanticCatalogContract"
+    next(entry for entry in data["entries"] if entry["id"] == "placing_project")["declined"] = "SemanticCatalogSourceContract"
     errors = declined_errors(data, sources()[UPSTREAM_CONTRACT])
-    assert "SemanticCatalogContract is named by 2 entries" in errors, errors
+    assert "SemanticCatalogSourceContract is named by 2 entries" in errors, errors

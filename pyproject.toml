@@ -100,7 +100,7 @@ Changelog = "https://github.com/catincloud-labs/dagster-dex/blob/main/CHANGELOG.
 dagster = ["dagster>=1.13"]
 # The engine, needed only by dagster_dex.dex.
 #
-# `~=1.8` is `>=1.8, ==1.*`: minors and patches move freely, the major boundary does
+# `~=1.10` is `>=1.10, ==1.*`: minors and patches move freely, the major boundary does
 # not. The evidence says a MINOR is where the danger lives -- dex-core 1.6.0
 # began resolving this entry-point group and the pointer below failed on first
 # contact -- and until 0.5.0 the range was `~=1.6.4`, which pinned the minor for
@@ -127,7 +127,7 @@ dagster = ["dagster>=1.13"]
 # an `==` here would be a promise to every consumer's resolver. A restatement
 # would also be a second copy of a version that moves. See the "two pins"
 # section of AGENTS.md, which names it and is inside the coherence scan.
-dex = ["exmergo-dex-core~=1.8"]
+dex = ["exmergo-dex-core~=1.10"]
 # `jsonschema` validates what this package writes in dbt's spelling against
 # dbt's published schemas (`tests/test_dbt_spelling_writes.py`, #256). A floor,
 # resolved at install as pytest's is, and no pin (#250, decision 8). 4.0.0 is
