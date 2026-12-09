@@ -91,8 +91,8 @@ at once. Declining a tier is a complete answer. A tier-1 format still supplies
 its declared keys and joins; one at tier 2 is a
 drift baseline that nothing writes to. Neither is a partial implementation.
 
-**The write tier's vocabulary** is five frozen dataclasses in the same module,
-and each docstring states its contract:
+**The write tier's vocabulary** is the frozen dataclasses in the same module
+that the table below names, and each docstring states its contract:
 
 | Type | What it carries |
 | --- | --- |
