@@ -25,8 +25,9 @@ options, and `not_null`, which it names as read as nothing.
 What this does NOT hold: the other direction, a kept spelling the section
 leaves out, which the link reaches (ruling 7.14); the place a spelling is
 read at, or its `kind`, since a spelling on the list anywhere passes; a span
-in single backticks; the prose around the marks; and a mark after a line
-starting `#`, where the block ends, fenced or not.
+in single backticks; a span that holds a backtick, which no dbt spelling
+does; anything inside a fenced block, where a `#` line is a comment, not the
+heading that ends the block; and the prose around the marks.
 
 The section is found by its marker comment, and EXACTLY ONE marker must exist,
 with at least one marked spelling between it and the next heading. A guard that
@@ -56,6 +57,9 @@ _MARKED = re.compile(r"(?<!`)``([^`]+)``(?!`)")
 #: A Markdown heading, which ends the marked block.
 _HEADING = re.compile(r"#{1,6}(\s|$)")
 
+#: The start of a line that opens or closes a fenced block.
+_FENCES = ("```", "~~~")
+
 
 class MarkerNotFound(Exception):
     """The README does not carry exactly one marker with a marked spelling below it."""
@@ -75,10 +79,16 @@ def marked(readme: str) -> list[str]:
             % (MARKER, len(marks))
         )
     block: list[str] = []
+    fenced = False
     for line in lines[marks[0] + 1:]:
-        if _HEADING.match(line):
+        if line.lstrip().startswith(_FENCES):
+            fenced = not fenced
+        elif fenced:
+            continue
+        elif _HEADING.match(line):
             break
-        block.append(line)
+        else:
+            block.append(line)
     spellings = [found.group(1).strip() for line in block for found in _MARKED.finditer(line)]
     if not spellings:
         raise MarkerNotFound(
@@ -96,7 +106,9 @@ def off_the_list(spellings: list[str], kept: list[dict[str, object]]) -> list[st
 
 def kept(registry: Path) -> list[dict[str, object]]:
     """The registry's kept list, read through `scripts/load_registry.py` (#249, ruling 4.2)."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
     import load_registry
 
     data: Any = load_registry.load(registry)

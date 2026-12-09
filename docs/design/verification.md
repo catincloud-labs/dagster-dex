@@ -7,9 +7,11 @@
   `tests/test_conformance.py`, `tests/test_write_tier.py`,
   `tests/test_criterion_guard.py`, `tests/test_documented_commands.py`,
   `tests/test_pin_coherence.py`, `tests/test_ascii_only.py`,
-  `tests/test_readme_excerpt.py`, `tests/test_design_docs.py`,
+  `tests/test_readme_excerpt.py`, `tests/test_readme_spellings.py`,
+  `tests/test_design_docs.py`,
   `tests/test_file_upstream_red.py`, `scripts/resolve_engine_range.py`,
   `scripts/file_upstream_red.py`, `scripts/check_readme_excerpt.py`,
+  `scripts/check_readme_spellings.py`,
   `scripts/drive_dex_against_the_wheel.py`,
   `scripts/drive_the_write_path_against_the_wheel.py`,
   `scripts/run_the_shipped_contract_from_the_wheel.py`,
@@ -21,7 +23,7 @@
   tier-3 planted format touches re-read 2026-11-14 at `f5eeb99`; the sections
   the write contract's derived tests touch re-read 2026-11-16 at `4576ea4`; the
   passages it shared with docstrings re-read and cut to citations 2026-11-24
-  at `8208278`
+  at `8208278`; the guard table re-read 2026-12-09 at `61b54f8`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -684,6 +686,7 @@ and its red arms are not read here.
 | The planted-format lists, in `tests/test_conformance.py` | A format on no list, a `Test*` class on no list, `REFUSING` out of step, a table row missing or extra (2026-12-08) | recorded, #272 |
 | The shipped contract from the wheel | The same formats, read per test; each defect corrected, a wheel missing either module, a dropped test, an editable install (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
 | `scripts/check_readme_excerpt.py` | `tests/test_readme_excerpt.py` | standing |
+| `scripts/check_readme_spellings.py` | `tests/test_readme_spellings.py` | standing |
 | The whole loop's impact assertion | The `deps=` edge removed | recorded, `checks.yml` |
 | The other two real-Dagster example steps | None found | none |
 | The declared-key checks example | Five planted executor defects, at both ends of the range (2026-11-10) | recorded, here |
