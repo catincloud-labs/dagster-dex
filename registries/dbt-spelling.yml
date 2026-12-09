@@ -43,8 +43,10 @@
 # covers it: the entry's `schema`, one of its `writes`, one of its `places`
 # (a path as `places` above, `[]` for each item), and every property the
 # refusal names, which the entry's `refusal` says is `missing` or
-# `unexpected`. An entry, or any write, place or property in it, that covers
-# no refusal is red too. `part` says which part of the exemption an entry is.
+# `unexpected`. A refusal that names no property, or whose value holds an
+# error that names none, such as a wrong type, is covered by no entry. An
+# entry, or any write, place or property in it, that covers no refusal is
+# red too. `part` says which part of the exemption an entry is.
 
 pins:
   - name: latest

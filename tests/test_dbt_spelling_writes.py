@@ -188,6 +188,10 @@ def _bogus_input(document: Any) -> None:
     document["models"][0]["columns"][0]["tests"][0]["relationships"]["bogus"] = 1
 
 
+def _a_second_defect_beside_it(document: Any) -> None:
+    document["models"][0]["columns"][0]["tests"][0]["bogus"] = 1
+
+
 def _metric_as_text(document: Any) -> None:
     document["metrics"][0] = "daily_revenue"
 
@@ -208,6 +212,10 @@ PLANTED = [
         "unexpected 'bogus'", id="a property the exemption does not name",
     ),
     pytest.param(
+        "conformance.a_join_declaration()", _with("conformance.a_join_declaration()", _a_second_defect_beside_it),
+        "unnamed 'type at $.models[0].columns[0].tests[0].bogus'", id="a defect beside an exempted one",
+    ),
+    pytest.param(
         "conformance.a_join_declaration(arguments=True)", WRITTEN["conformance.a_join_declaration()"],
         "conformance.a_join_declaration(arguments=True) against latest_fusion", id="a write the exemption does not name",
     ),
@@ -219,9 +227,13 @@ PLANTED = [
         "conformance.a_semantic_definition()", _with("conformance.a_semantic_definition()", _metric_as_text),
         "(no property)", id="a refusal that names no property",
     ),
+    # A regression case: `9a08769` held this text as the whole loop's
+    # `SEMANTICS_YML`, which `latest` refuses and no exemption covers (#256,
+    # comment 7560744651).
     pytest.param(
         "examples/walk_the_whole_loop.py SEMANTICS_YML",
-        "semantic_models:\n  - name: sales\n    model: ref('fact_sales')\n    measures:\n      - name: amount\n        expr: amount\n"
+        "semantic_models:\n  - name: sales\n    model: ref('fact_sales')\n    dimensions:\n      - name: date_key\n"
+        "        expr: date_key\n    measures:\n      - name: amount\n        expr: amount\n"
         "metrics:\n  - name: total_amount\n    type: simple\n    type_params:\n      measure: amount\n",
         "missing 'label'", id="the walk's semantics as they were",
     ),

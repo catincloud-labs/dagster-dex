@@ -64,8 +64,8 @@ major if you depend on the contract.
   it against, whose `maintain reconcile` misses a test listed there. The
   wheel carries none of the examples, so a consumer sees no difference.
 - **The `test` extra gains `jsonschema`, as a floor** (#256, under #250's
-  decision 8; the floor is in `pyproject.toml`). It validates what this package writes in dbt's spelling against dbt's
-  published schemas. The suite's commands now install the extra
+  decision 8; the floor is in `pyproject.toml`). It validates what this
+  package writes in dbt's spelling against dbt's published schemas. The suite's commands now install the extra
   (`--with-editable '.[test]'`), so a command copied from an older `README.md`
   or `AGENTS.md` errors at collection on `No module named 'jsonschema'`. A
   consumer that installs only the package, or its other extras, sees no

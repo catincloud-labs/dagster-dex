@@ -340,7 +340,8 @@ class Refusal:
     says is wrong, as `("missing", property)` and `("unexpected", property)`
     pairs, read from its innermost errors (`named`). An error naming no
     property, such as a value of the wrong type, has no names, and no
-    exemption covers it.
+    exemption covers it; nor does one whose deeper errors include such an
+    error, which it names `unnamed`.
     """
 
     schema: str
@@ -404,12 +405,23 @@ def named(error: ValidationError) -> frozenset[tuple[str, str]]:
     branch's. Those deeper in the document than `error` itself are the ones
     read when there are any: they say what is wrong inside the value, where
     the errors at its own path say only which branch it did not take.
+
+    A deeper error that names no property, such as a wrong type or a value
+    outside an enum, is named `("unnamed", "<validator> at <path>")`, which
+    no exemption lists: otherwise a second defect inside an exempted value
+    would hide behind the one exempted (#275, cold review finding 1).
     """
 
     leaves = list(_leaves(error))
     depth = len(error.absolute_path)
     deeper = [leaf for leaf in leaves if len(leaf.absolute_path) > depth]
-    return frozenset(name for leaf in (deeper or leaves) for name in _names_of(leaf))
+    names = {name for leaf in (deeper or leaves) for name in _names_of(leaf)}
+    names.update(
+        ("unnamed", f"{leaf.validator} at {at_of(leaf.absolute_path)}")
+        for leaf in deeper
+        if not _names_of(leaf)
+    )
+    return frozenset(names)
 
 
 def refusals(write: str, document: Any, schemas: Mapping[str, Mapping[str, Any]]) -> list[Refusal]:
