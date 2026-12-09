@@ -457,7 +457,7 @@ class ProjectSourceContract:
     # declaring nothing. Each case below writes one of the two, and the older
     # spelling for the other, so a format missing one fails only its own case.
     # A key on a column and a composite key are the shapes each was found in
-    # here (#115, #119); the builders' arguments write the rest.
+    # here (#115, #119), and a join has a case of its own for `arguments:`.
 
     def test_a_key_listed_under_data_tests_is_read(self) -> None:
         """``data_tests:`` is dbt's current key for an entry's tests, and
@@ -481,6 +481,19 @@ class ProjectSourceContract:
         ).declarations()
         keys = [k for k in declarations.declared_keys if k.model == "fact_orders"]
         assert [k.columns for k in keys] == [("date", "provider", "product_id", "order_type")]
+
+    def test_a_join_with_its_inputs_under_arguments_is_read(self) -> None:
+        """A relationship's ``to`` and ``field`` under ``arguments:``. Its own
+        case, because the join builder writes ``arguments:`` by a branch of
+        its own, which the composite case does not reach."""
+
+        declarations = self.make_project(
+            {"j": a_join_declaration(to_column="day", arguments=True)}, {}, {}
+        ).declarations()
+        assert [(j.from_model, j.from_columns, j.to_model, j.to_columns)
+                for j in declarations.declared_joins] == [
+            ("fact_sessions", ("date",), "dim_date", ("day",))
+        ]
 
     def test_semantic_models_and_metrics_are_read(self) -> None:
         declarations = self.make_project(

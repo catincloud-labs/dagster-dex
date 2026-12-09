@@ -26,15 +26,17 @@ major if you depend on the contract.
   asks for. Each default writes what the builder wrote before, byte for
   byte, so a suite built on the builders does not change meaning (#250,
   rulings 4.1 and 4.5).
-- **`ProjectSourceContract` gains two cases for dbt's current spelling**
-  (#253): `test_a_key_listed_under_data_tests_is_read` and
-  `test_a_composite_key_with_its_columns_under_arguments_is_read`. Each
-  writes one half of the current spelling and the older form of the other,
-  in the shape each defect was found in here: a column's `unique` under
-  `data_tests:` (#115) and a composite key's columns under `arguments:`
-  (#119). A subclass of `ProjectSourceContract` or
+- **`ProjectSourceContract` gains cases for dbt's current spelling**
+  (#253): `test_a_key_listed_under_data_tests_is_read`,
+  `test_a_composite_key_with_its_columns_under_arguments_is_read` and
+  `test_a_join_with_its_inputs_under_arguments_is_read`. Each writes one
+  half of the current spelling and the older form of the other. The first
+  two are the shapes each defect was found in here: a column's `unique`
+  under `data_tests:` (#115) and a composite key's columns under
+  `arguments:` (#119). The join builder writes `arguments:` by a branch of
+  its own, so the join has a case too. A subclass of `ProjectSourceContract` or
   `FingerprintedProjectContract` whose format reads only `tests:`, or only a
-  test's inputs beside its name, goes red on the case built for it. That is
+  test's inputs beside its name, goes red on the cases built for it. That is
   the contract refusing a defect it was always meant to refuse, and not a
   breaking change, under the ruling on #200 (comment 6932697269) as #250's
   ruling 4.2 applies it.
@@ -44,9 +46,10 @@ major if you depend on the contract.
   tests under `tests:` alone and fails exactly
   `test_a_key_listed_under_data_tests_is_read`, and `ArgumentsBlindProject`
   reads a test's inputs beside its name alone and fails exactly
-  `test_a_composite_key_with_its_columns_under_arguments_is_read`.
+  `test_a_composite_key_with_its_columns_under_arguments_is_read` and
+  `test_a_join_with_its_inputs_under_arguments_is_read`.
   `tests/test_conformance.py` and the wheel step in `publish.yml`'s `build`
-  hold each to its one test. The two class names are new public surface, so
+  hold each to exactly those tests. The two class names are new public surface, so
   the release that carries them is a minor, and **a consumer that uses them
   pins that minor**, since an older one has neither.
 

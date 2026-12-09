@@ -39,7 +39,7 @@ directory the format writes into.
 **:class:`DataTestsBlindProject` and :class:`ArgumentsBlindProject` read only
 dbt's older spelling** (#115, #119): the first reads an entry's tests under
 ``tests:`` alone, and the second a test's inputs beside its name alone. Each
-fails the case ``ProjectSourceContract`` writes in dbt's current spelling for
+fails the cases ``ProjectSourceContract`` writes in dbt's current spelling for
 it, and no other.
 
 **The write-path defects on record are tier-3 formats here** (#200):
@@ -150,7 +150,8 @@ class ArgumentsBlindProject(DagsterProject):
     shape of a parser that reads ``payload.get("combination_of_columns")`` and
     nothing else, the defect #119 found here. Under ``ProjectSourceContract``,
     and so under ``FingerprintedProjectContract``, it fails exactly
-    ``test_a_composite_key_with_its_columns_under_arguments_is_read``, with an
+    ``test_a_composite_key_with_its_columns_under_arguments_is_read`` and
+    ``test_a_join_with_its_inputs_under_arguments_is_read``, each with an
     ``AssertionError``. Every other case writes the inputs beside the test's
     name, so every other assertion passes.
     """
