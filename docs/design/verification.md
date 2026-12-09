@@ -26,7 +26,9 @@
   passages it shared with docstrings re-read and cut to citations 2026-11-24
   at `8208278`; the guard table re-read 2026-12-09 at `61b54f8`; the
   sections the daily run against dbt's newest touches written 2026-12-09 on
-  #278's branch, read against `main` at `b994a0e`
+  #278's branch, read against `main` at `b994a0e`; the sections the parity
+  check touches written 2026-12-09 on #PARITY_PR's branch, read against `main`
+  at `961fe6d`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -228,6 +230,14 @@ upstream publishes a release the promise widens and the matrix moves with it.
   1.12.5, which cannot judge this format, so the demonstrated pin never runs
   them and the ceiling does. From 1.12.5 a missing `duckdb` fails them rather
   than skipping, so a cell without the warehouse goes red.
+- **It holds the parser to the reader at the ceiling.**
+  `TestTheParserReadsWhatTheReaderReads` in `tests/test_dex_bridge.py` reads
+  each of its declaration files through `parse_declarations` and through
+  exmergo-dex-core's schema-YAML reader, and compares their keys and joins,
+  with each difference a ruling keeps marked on its case (#258). It runs from
+  the release its marks were read at, `PARITY_FROM`, so the ceiling cell and
+  `upstream main` run it and the floor cell skips it: within the range the
+  reader read several of its cases otherwise (#250, ruling 6.7).
 - **It runs the declared-key checks under real Dagster.** A third step runs
   `examples/run_declared_key_checks.py` with the orchestrator, the cell's
   engine and DuckDB. It sits here and not in `suite` because of the engine
@@ -759,6 +769,7 @@ and its red arms are not read here.
 | Upstream contract coverage guard | Fired for 1.9.0 and 1.11.0 | recorded, #64 and #86 |
 | `scripts/file_upstream_red.py` | `tests/test_file_upstream_red.py`; two forced reds | standing, and recorded |
 | `dbt newest`, and the schema-fetch arm of `upstream main` | The resolver and `FetchFailed` in `tests/test_dbt_spelling.py`; four forced reds measured on a desk (2026-12-09), their dispatches owed | standing, and recorded, #257 |
+| Parity with exmergo-dex-core's reader, in `tests/test_dex_bridge.py` | Each kept difference aligned in turn, each parser branch the cases read deleted, and the marks ignored, against 1.19.4 (2026-12-09) | recorded, #PARITY_PR |
 | dex-core's write contracts | The seven mutations above, at both ends of the range | recorded, here |
 | Read-path driver | None found | none |
 | Write-path driver | Pre-write-tier tree and four mutations | recorded, #25; re-run here |

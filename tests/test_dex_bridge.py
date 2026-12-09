@@ -10,6 +10,7 @@ skippable, the "engine-free core" claim would be untestable.
 from __future__ import annotations
 
 import ast
+import collections
 import functools
 import importlib.util
 import json
@@ -32,6 +33,8 @@ from dagster_dex.conformance import (
     a_source_declaration,
     malformed_yaml,
 )
+from dagster_dex.declarations import _key_identity, parse_declarations
+from dagster_dex.model import DeclaredKey
 
 pytest.importorskip("exmergo_dex_core", reason="the [dex] extra is not installed")
 
@@ -2944,3 +2947,313 @@ class TestTheOrphanArmHasAFloor:
     def test_the_axis_present_is_judged_on_every_build(self):
         for version in ("1.17.9", "1.18.0", "1.17.10.dev3+g0c13c3f"):
             assert _judges_declared_foreign_keys(_WithTheAxis(), version) is True
+
+
+# --- This package's reader, held to exmergo-dex-core's (#258) ------------------
+#
+# `parse_declarations` is ruled to read what exmergo-dex-core's schema-YAML
+# reader reads (#119's decision, comment 6111827335), except where a ruling
+# keeps a difference (#250, ruling 3.1). Each case is one declaration file,
+# read by both: by `parse_declarations`, and by
+# `exmergo_dex_core.dbt_project.definitions` on a dbt project holding that
+# file. They are compared by their keys, each as `_key_identity` makes it, and
+# by their joins. Notes are not compared, since the reader gives none (#250,
+# ruling 6.4).
+#
+# One case per behaviour on the kept list in `registries/dbt-spelling.yml`
+# that yields a key or a join, drawn from #131's `six.py` where a case of it
+# covers the behaviour (#250, ruling 5.3), and one for each difference a
+# ruling keeps. The kept spellings `parse_source_declarations` and
+# `parse_semantics` read yield neither a key nor a join, so ruling 6.4's
+# comparison has nothing to compare on them.
+#
+# A case a ruling keeps different carries a `_Kept`: the ruling it cites, and
+# the difference it keeps. Red both ways (ruling 6.4): a difference no mark
+# covers is red, and so is a marked case that reads the same, or reads another
+# difference. Either means the reader moved, and the case is put to the owner
+# again under ruling 3.1.
+#
+# The reference is the reader as it reads now (#250, ruling 6.7). The check
+# runs at `PARITY_FROM` and every later version, which a build of exmergo/dex's
+# `main` reports itself as, and skips older releases, whose reader reads
+# several of these cases otherwise. The version decides the skip, never a
+# failed import, as `_verify` decides its own.
+
+#: The release the marks below were read at: the newest the `[dex]` extra's
+#: range admitted on 2026-12-09, as `scripts/resolve_engine_range.py` printed it. A
+#: newer release needs no move, since the check runs there too. It moves in the
+#: change that applies a ruling on a red here.
+PARITY_FROM = (1, 19, 4)
+
+#: The rulings that keep a difference, each as its case cites it.
+RULED_131_A = (
+    "#131's ruling, row (a): an entry with two keys and no string test_name: "
+    "is skipped here, while exmergo/dex is asked (comment 6320114414)"
+)
+RULED_131_B = (
+    "#131's ruling, row (b) with one string column: the key is kept here, "
+    "while exmergo/dex is asked (comment 6320114414)"
+)
+RULED_131_D = (
+    "#131's ruling, row (d): tests: and data_tests: on one entry are read as "
+    "the union here, kept and documented (comment 6320114414)"
+)
+RULED_3_4 = "#250, ruling 3.4: a versioned ref() is kept, documented (comment 7532146150)"
+RULED_3_5 = "#250, ruling 3.5: a package ref() reads no join here (comment 7532146150)"
+RULED_5_6 = "#250, ruling 5.6: not_null is kept, documented (comment 7532648506)"
+
+
+def _key(*columns: str) -> tuple:
+    """A key on the case's model, as `_key_identity` makes it."""
+
+    return ("key", *_key_identity(DeclaredKey(model="m", columns=columns)))
+
+
+def _join(column: str, to_model: str, to_column: str) -> tuple:
+    """A join from the case's model, one column to one."""
+
+    return ("join", "m", (column,), to_model, (to_column,))
+
+
+class _Kept(NamedTuple):
+    """A difference a ruling keeps: what only this package reads, and what
+    only the reader reads."""
+
+    ruling: str
+    ours: tuple = ()
+    theirs: tuple = ()
+
+
+def _ours(text: str) -> collections.Counter:
+    keys, joins, _ = parse_declarations({"declarations/m.yml": text})
+    return collections.Counter(
+        [("key", *_key_identity(key)) for key in keys]
+        + [("join", j.from_model, j.from_columns, j.to_model, j.to_columns) for j in joins]
+    )
+
+
+def _theirs(tmp_path: pathlib.Path, text: str) -> collections.Counter:
+    from exmergo_dex_core.dbt_project import definitions
+
+    (tmp_path / "dbt_project.yml").write_text(
+        'name: parity\nversion: "1.0"\nconfig-version: 2\nmodel-paths: ["models"]\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "models").mkdir()
+    (tmp_path / "models" / "m.yml").write_text(text, encoding="utf-8")
+    read = definitions(tmp_path, tmp_path)
+    keys = [DeclaredKey(model=k.model, columns=(k.column,)) for k in read.declared_keys]
+    keys += [DeclaredKey(model=k.model, columns=tuple(k.columns)) for k in read.declared_composite_keys]
+    return collections.Counter(
+        [("key", *_key_identity(key)) for key in keys]
+        + [("join", f.model, (f.column,), f.to_model, (f.to_column,)) for f in read.foreign_keys]
+    )
+
+
+def _case(case_id: str, body: str, kept: _Kept | None = None):
+    """One declaration file declaring the model `m`, `body` being its entry."""
+
+    text = "version: 2\n\nmodels:\n  - name: m\n" + body.lstrip("\n")
+    return pytest.param(text, kept, id=case_id)
+
+
+PARITY_CASES = [
+    # models, name, data_tests on a model, unique_combination_of_columns bare,
+    # combination_of_columns: #131's cal_flat_key.
+    _case("cal_flat_key", """
+    data_tests:
+      - unique_combination_of_columns:
+          combination_of_columns: [a, b]
+"""),
+    # columns, a column's name, data_tests on a column, unique, relationships,
+    # to, field, ref() with one argument: #131's cal_flat_cols.
+    _case("cal_flat_cols", """
+    columns:
+      - name: c
+        data_tests:
+          - unique
+      - name: d
+        data_tests:
+          - relationships:
+              to: ref('customers')
+              field: id
+"""),
+    # arguments, under a composite key: #131's cal_args_key.
+    _case("cal_args_key", """
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [a, b]
+"""),
+    # test_name, and arguments under a relationships test: #131's cal_args_cols.
+    _case("cal_args_cols", """
+    columns:
+      - name: c
+        data_tests:
+          - name: c_is_unique
+            test_name: unique
+      - name: d
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('customers')
+                field: id
+"""),
+    # tests, dbt's older alias, on a model and on a column. No case of #131's
+    # lists tests: alone.
+    _case("tests_alias", """
+    tests:
+      - unique_combination_of_columns:
+          combination_of_columns: [a, b]
+    columns:
+      - name: c
+        tests:
+          - unique
+"""),
+    # unique_combination_of_columns under a package prefix, the spelling
+    # dbt-utils documents. No case of #131's writes the prefix.
+    _case("prefixed_composite", """
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [a, b]
+"""),
+    # source(): #131's c3_source_flat.
+    _case("c3_source_flat", """
+    columns:
+      - name: d
+        data_tests:
+          - relationships:
+              to: source('s', 't')
+              field: id
+"""),
+    # #131's eight ruled rows that differ.
+    _case("a1_combo_and_config", """
+    data_tests:
+      - unique_combination_of_columns:
+          combination_of_columns: [a, b]
+        config:
+          severity: warn
+""", _Kept(RULED_131_A, theirs=(_key("a", "b"),))),
+    _case("a2_unique_and_config", """
+    columns:
+      - name: c
+        data_tests:
+          - unique:
+            config:
+              where: "c > 0"
+""", _Kept(RULED_131_A, theirs=(_key("c"),))),
+    _case("a3_rel_and_config", """
+    columns:
+      - name: d
+        data_tests:
+          - relationships:
+              to: ref('customers')
+              field: id
+            config:
+              severity: warn
+""", _Kept(RULED_131_A, theirs=(_join("d", "customers", "id"),))),
+    _case("a4_test_name_int", """
+    data_tests:
+      - name: g
+        test_name: 5
+        unique_combination_of_columns:
+          combination_of_columns: [a, b]
+""", _Kept(RULED_131_A, theirs=(_key("a", "b"),))),
+    _case("b1_one_col_flat", """
+    data_tests:
+      - unique_combination_of_columns:
+          combination_of_columns: [a]
+""", _Kept(RULED_131_B, ours=(_key("a"),))),
+    _case("b2_one_col_args", """
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [a]
+""", _Kept(RULED_131_B, ours=(_key("a"),))),
+    _case("d1_col_both_keys", """
+    columns:
+      - name: c
+        tests:
+          - unique
+        data_tests:
+          - relationships:
+              to: ref('customers')
+              field: id
+""", _Kept(RULED_131_D, ours=(_join("c", "customers", "id"),))),
+    _case("d2_model_both_keys", """
+    tests:
+      - row_count_above_zero
+    data_tests:
+      - unique_combination_of_columns:
+          combination_of_columns: [a, b]
+""", _Kept(RULED_131_D, ours=(_key("a", "b"),))),
+    # The ref() forms, rulings 3.4 and 3.5, each spelling dbt documents.
+    _case("ref_versioned_v", """
+    columns:
+      - name: d
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('customers', v=2)
+                field: id
+""", _Kept(RULED_3_4, theirs=(_join("d", "customers.v2", "id"),))),
+    _case("ref_versioned_version", """
+    columns:
+      - name: d
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('customers', version=2)
+                field: id
+""", _Kept(RULED_3_4, theirs=(_join("d", "customers.v2", "id"),))),
+    _case("ref_package", """
+    columns:
+      - name: d
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('my_package', 'customers')
+                field: id
+""", _Kept(RULED_3_5, theirs=(_join("d", "my_package", "id"),))),
+    # not_null, ruling 5.6: #131's h1_not_null. The reader reads a key on a
+    # column declaring only not_null; this package reads none.
+    _case("h1_not_null", """
+    columns:
+      - name: c
+        data_tests:
+          - not_null
+      - name: d
+        data_tests:
+          - unique
+          - not_null
+""", _Kept(RULED_5_6, theirs=(_key("c"),))),
+]
+
+
+class TestTheParserReadsWhatTheReaderReads:
+    @pytest.mark.parametrize(("text", "kept"), PARITY_CASES)
+    def test_a_declaration_reads_the_same_unless_a_ruling_keeps_it(self, tmp_path, text, kept):
+        import importlib.metadata as md
+
+        if _engine_version() < PARITY_FROM:
+            pytest.skip(
+                f"exmergo-dex-core {md.version('exmergo-dex-core')} predates the reader "
+                f"the marks were read at, {'.'.join(str(part) for part in PARITY_FROM)} "
+                "(#250, ruling 6.7)"
+            )
+        ours, theirs = _ours(text), _theirs(tmp_path, text)
+        difference = (
+            tuple(sorted((ours - theirs).elements())),
+            tuple(sorted((theirs - ours).elements())),
+        )
+        expected = ((), ()) if kept is None else (tuple(sorted(kept.ours)), tuple(sorted(kept.theirs)))
+        why = (
+            "no ruling keeps a difference here"
+            if kept is None
+            else f"{kept.ruling} keeps this package alone reading {expected[0]} and "
+            f"exmergo-dex-core alone {expected[1]}, so the reader moved"
+        )
+        assert difference == expected, (
+            f"this package alone reads {difference[0]}, exmergo-dex-core alone "
+            f"{difference[1]}; {why}, and the case goes to the owner (#250, ruling 3.1)"
+        )
