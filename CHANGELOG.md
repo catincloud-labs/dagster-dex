@@ -13,6 +13,53 @@ changes explicitly, because that is the reason a consumer opens this file.
 Before 1.0.0 a minor could carry one; from 1.0.0 one waits for 2.0. Pin the
 major if you depend on the contract.
 
+## Unreleased
+
+`dagster_dex.dex` lists `GRAIN_COVERAGE_FROM` in its `__all__`, and the
+suite compares the package's own lists with what they list (#262, under
+#249's decision 5).
+
+**What it costs to move.** A pin on the major, `dagster-dex~=1.0`, admits
+this release, and nothing 1.4.0 offered is withdrawn. **`from
+dagster_dex.dex import *` now also brings in `GRAIN_COVERAGE_FROM`,** the
+first exmergo-dex-core release whose `maintain verify` result carries
+`grain_coverage`, as a version tuple. A module that star-imports
+`dagster_dex.dex` after binding a name `GRAIN_COVERAGE_FROM` of its own has
+that name replaced. A consumer that imports it by name sees no difference:
+it has been importable by name since 1.2.0.
+
+**Why this is a minor and not 2.0.** One name is added to one `__all__`, and
+none is removed. Making `GRAIN_COVERAGE_FROM` private instead would have
+removed a name importable since 1.2.0, a breaking change, which waits for 2.0
+(#249's pin, item 7). No signature and no behaviour under `src/` changes:
+the rest of the change to `src/dagster_dex/dex.py` is comments.
+
+### Added
+
+- **`GRAIN_COVERAGE_FROM` is listed in `dagster_dex.dex.__all__`**
+  (`src/dagster_dex/dex.py`, #262). `VERIFY_JUDGES_FROM`, the floor beside
+  it, was already listed, and `docs/design/dagster-to-dex.md` already named
+  it as `dagster_dex.dex.GRAIN_COVERAGE_FROM`.
+- **The suite compares the package's own lists with their sources**
+  (`tests/test_package_lists.py`, #262, under #249's ruling 5.2), in the
+  step that runs without the engine: each module's `__all__` with the public
+  names the module defines, both ways; `_METADATA_KEYS` in `checks.py` with
+  the constants there whose values begin `dagster_dex/`, both ways; and one
+  case per option `project_from_context` accepts, red when it stops reading
+  that option. Nothing here ships in the wheel.
+
+### Changed
+
+- **The suite runs with `--strict-markers`** (`pyproject.toml`, #262, under
+  #249's ruling 5.2), so a marker a test uses and `pyproject.toml` does not
+  register is an error rather than a warning. A consumer sees no difference.
+- **The comments on four constants in `dagster_dex.dex` that match what
+  exmergo-dex-core returns say they fail closed** (#262, under #249's
+  ruling 5.3): `_NOT_JUDGED`, `_KEY_SOURCES`, `_MISSING_COLUMNS` and
+  `_UNPLACED`. A value exmergo-dex-core adds or renames can cost a declared
+  key its pass and never grants one, and a value it drops leaves an entry
+  that is stale and harmless. What the package does does not change.
+
 ## 1.4.0 - 2026-12-09
 
 dbt's current test spelling, in the contract and in the parser. The
