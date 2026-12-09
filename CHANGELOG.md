@@ -63,6 +63,21 @@ major if you depend on the contract.
   `data_tests:` its leg 6 fails at exmergo-dex-core 1.8.0, the engine CI runs
   it against, whose `maintain reconcile` misses a test listed there. The
   wheel carries none of the examples, so a consumer sees no difference.
+- **The `test` extra gains `jsonschema>=4.0`** (#256, under #250's decision
+  8). It validates what this package writes in dbt's spelling against dbt's
+  published schemas. The suite's commands now install the extra
+  (`--with-editable '.[test]'`), so a command copied from an older `README.md`
+  or `AGENTS.md` errors at collection on `No module named 'jsonschema'`. A
+  consumer that installs only the package, or its other extras, sees no
+  difference.
+- **`a_semantic_definition`'s docstring no longer calls its output
+  well-formed** (#256): dbt's `latest` schema requires a metric's `label` and
+  a time dimension's `type_params`, which it does not write. What it writes
+  does not change.
+- **The whole-loop example's semantic YAML carries what dbt's `latest` schema
+  requires** (#256, comment 7560951802): a `label` on the metric, `type: time`
+  with `type_params` on `date_key`, and `agg` on the measure. This package
+  reads none of them but `type`, and what the walk prints does not change.
 - **The documents name the planted formats without counting them** (#249,
   rulings 7.5 and 7.16): `README.md`, the `dagster_dex.planted` docstring,
   `docs/design/implementing-a-format.md` and `docs/design/verification.md`.

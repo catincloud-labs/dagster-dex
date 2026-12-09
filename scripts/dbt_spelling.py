@@ -35,6 +35,13 @@ A `form` (`ref()`, `source()`) is compared with nothing published: no schema
 constrains the text of `to:` or `model:`, and `latest` gives the two only as
 `examples`. Its contract cases hold it to the parser alone.
 
+**The write side** (#250, rulings 1.2, 5.2 and 6.2) validates what this package
+writes in dbt's spelling against each pinned schema, with a JSON Schema
+validator, and reads each refusal as `Refusal`: the place it sits at, and the
+properties it names as `missing` or `unexpected`. `unexempted` is what the
+`exempt` list does not cover, and `unused` is an exemption covering nothing
+written, so the list is held to what is written in both directions.
+
 **What a schema allows at a place** is the keys it names there under
 `properties`, followed through `$ref`, `anyOf`, `oneOf`, `allOf` and the
 `then` and `else` of a conditional. A place a schema leaves open, through
@@ -55,8 +62,12 @@ import re
 import time
 import urllib.request
 import zipfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
+
+from jsonschema.exceptions import ValidationError
+from jsonschema.validators import validator_for
 
 #: Where the pinned files come from, by the `source` field of a pin.
 _GITHUB_RAW = "https://raw.githubusercontent.com/{repository}/{revision}/{path}"
@@ -315,4 +326,141 @@ def inputs(registry: Mapping[str, Any], definitions: Mapping[str, list[str]]) ->
         ignored = {str(e["spelling"]) for e in registry["ignored"] if e["kind"] == "input" and test in e["places"]}
         findings.extend(f"{test}: the input {name!r} is read and is no parameter of its definition" for name in sorted(read - parameters))
         findings.extend(f"{test}: the parameter {name!r} is on neither list" for name in sorted(parameters - read - ignored))
+    return findings
+
+
+# --- The write side ------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Refusal:
+    """One error a schema raises on a document this package writes.
+
+    `place` is the error's path with each index written `[]`, in the
+    registry's own syntax; `at` keeps the indices. `names` is what the error
+    says is wrong, as `("missing", property)` and `("unexpected", property)`
+    pairs, read from its innermost errors (`named`). An error naming no
+    property, such as a value of the wrong type, has no names, and no
+    exemption covers it.
+    """
+
+    schema: str
+    write: str
+    at: str
+    place: str
+    validator: str
+    names: frozenset[tuple[str, str]]
+
+    def __str__(self) -> str:
+        named = ", ".join(f"{kind} {name!r}" for kind, name in sorted(self.names)) or "no property"
+        return f"{self.write} against {self.schema}: {self.at}: {self.validator} ({named})"
+
+
+def place_of(path: Iterable[str | int]) -> str:
+    """`['metrics', 0, 'type_params']` -> `$.metrics[].type_params`."""
+
+    return "$" + "".join("[]" if isinstance(part, int) else f".{part}" for part in path)
+
+
+def at_of(path: Iterable[str | int]) -> str:
+    """`['metrics', 0]` -> `$.metrics[0]`."""
+
+    return "$" + "".join(f"[{part}]" if isinstance(part, int) else f".{part}" for part in path)
+
+
+def _leaves(error: ValidationError) -> Iterator[ValidationError]:
+    """The innermost errors under `error`: itself when it has no context."""
+
+    stack = [error]
+    while stack:
+        current = stack.pop()
+        if current.context:
+            stack.extend(current.context)
+        else:
+            yield current
+
+
+def _names_of(leaf: ValidationError) -> set[tuple[str, str]]:
+    """The properties one innermost error names, computed from the instance."""
+
+    instance = leaf.instance if isinstance(leaf.instance, dict) else {}
+    if leaf.validator == "required":
+        return {("missing", str(name)) for name in leaf.validator_value if name not in instance}
+    if leaf.validator == "additionalProperties":
+        schema = leaf.schema if isinstance(leaf.schema, dict) else {}
+        properties = schema.get("properties", {})
+        patterns = list(schema.get("patternProperties", {}))
+        return {
+            ("unexpected", str(name))
+            for name in instance
+            if name not in properties and not any(re.search(pattern, str(name)) for pattern in patterns)
+        }
+    return set()
+
+
+def named(error: ValidationError) -> frozenset[tuple[str, str]]:
+    """What `error` says is wrong, as the properties its innermost errors name.
+
+    Under a combinator (`anyOf`, `oneOf`) the innermost errors are every
+    branch's. Those deeper in the document than `error` itself are the ones
+    read when there are any: they say what is wrong inside the value, where
+    the errors at its own path say only which branch it did not take.
+    """
+
+    leaves = list(_leaves(error))
+    depth = len(error.absolute_path)
+    deeper = [leaf for leaf in leaves if len(leaf.absolute_path) > depth]
+    return frozenset(name for leaf in (deeper or leaves) for name in _names_of(leaf))
+
+
+def refusals(write: str, document: Any, schemas: Mapping[str, Mapping[str, Any]]) -> list[Refusal]:
+    """Every error each schema raises on `document`, which `write` names."""
+
+    found: list[Refusal] = []
+    for name, schema in schemas.items():
+        validator = validator_for(schema)(schema)
+        for error in validator.iter_errors(document):
+            path = list(error.absolute_path)
+            found.append(Refusal(name, write, at_of(path), place_of(path), str(error.validator), named(error)))
+    return sorted(found, key=str)
+
+
+def _covers(entry: Mapping[str, Any], refusal: Refusal) -> bool:
+    """Whether one exemption covers `refusal`: its schema, its write, its
+    place, and nothing named that the entry does not name."""
+
+    allowed = {(str(entry["refusal"]), str(name)) for name in entry["properties"]}
+    return (
+        refusal.schema == entry["schema"]
+        and refusal.write in entry["writes"]
+        and refusal.place in entry["places"]
+        and bool(refusal.names)
+        and refusal.names <= allowed
+    )
+
+
+def unexempted(found: Iterable[Refusal], exempt: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Each refusal no exemption covers, as a finding."""
+
+    return [str(refusal) for refusal in found if not any(_covers(entry, refusal) for entry in exempt)]
+
+
+def unused(found: Iterable[Refusal], exempt: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Each write, place and property an exemption lists and no refusal it
+    covers uses, as a finding: an exemption is held to what is written."""
+
+    refused = list(found)
+    findings: list[str] = []
+    for index, entry in enumerate(exempt):
+        covered = [refusal for refusal in refused if _covers(entry, refusal)]
+        used = {
+            ("writes", "the write"): {refusal.write for refusal in covered},
+            ("places", "the place"): {refusal.place for refusal in covered},
+            ("properties", "the property"): {name for refusal in covered for _, name in refusal.names},
+        }
+        for (field, what), values in used.items():
+            findings.extend(
+                f"exempt[{index}] lists {what} {value!r}, and no refusal it covers has it"
+                for value in entry[field]
+                if value not in values
+            )
     return findings

@@ -198,14 +198,14 @@ From the repository root:
 
 ```bash
 # the core: no orchestrator, no engine
-uv run --no-project --with-editable . \
+uv run --no-project --with-editable '.[test]' \
     --with pytest==8.4.1 \
     python -m pytest tests \
     --ignore=tests/test_dex_bridge.py \
     --ignore=tests/test_upstream_contract.py
 
 # with the engine, to exercise the boundary
-uv run --no-project --with-editable . \
+uv run --no-project --with-editable '.[test]' \
     --with pytest==8.4.1 --with exmergo-dex-core==1.8.0 --with sqlglot==30.13.0 \
     python -m pytest tests \
     --ignore=tests/test_upstream_contract.py
