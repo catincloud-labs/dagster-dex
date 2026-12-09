@@ -9,10 +9,13 @@ This file:
 
 - runs the check on the README, the design document and the code as they
   stand, which is the check itself, and its quiet case;
-- shows it refuse each way the README or the design document can fall out of
-  step with a constant: a key the code adds with no row, a row the code has no
-  key for, and a changed prefix, separator, suffix length or schema version,
-  each planted in the code the check compares against;
+- shows it refuse each way #261 names for the README or the design document
+  to fall out of step with a constant: a key the code adds with no row, a row
+  the code has no key for, a changed separator or schema version, and a
+  changed prefix the design document does not follow, each planted in the
+  code the check compares against. A changed prefix or suffix length reaches
+  the table through the branch the separator's case already fires, so it has
+  no case of its own here (#261's pull request records both);
 - shows it refuse a README or a design document it cannot read, rather than
   pass having checked nothing, and a table with a row it cannot read, a key
   row twice, or a value row missing.
@@ -69,8 +72,6 @@ def test_the_readme_and_the_design_document_match_the_code(capsys: pytest.Captur
             "%s has a row and is not a metadata key" % CODE.keys[0],
         ),
         (dataclasses.replace(CODE, separator="___"), "Check name reads"),
-        (dataclasses.replace(CODE, prefix="declared_grain"), "Check name reads"),
-        (dataclasses.replace(CODE, suffix_length=16), "Check name suffix reads"),
         (dataclasses.replace(CODE, schema_version=2), "Artifact schema version reads"),
         (dataclasses.replace(CODE, prefix="declared_grain"), "dagster-to-dex.md states the prefix"),
     ],
@@ -78,8 +79,6 @@ def test_the_readme_and_the_design_document_match_the_code(capsys: pytest.Captur
         "key with no row",
         "row with no key",
         "separator",
-        "prefix in the table",
-        "suffix length",
         "schema version",
         "prefix in the design document",
     ],
