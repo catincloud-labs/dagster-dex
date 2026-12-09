@@ -1746,19 +1746,12 @@ models:
 # trailing comment: keep me
 """
 
-#: The engine minor in which reconcile began splicing a declaration instead
-#: of reprinting it, in `maintain/declare.py`, new in that release
-#: (exmergo/dex#432, closing our exmergo/dex#429, released in 1.10.0). A fact
-#: about upstream's release history, which is why it may be written down:
-#: released versions do not change.
-SPLICE_FROM = (1, 10)
-
-
-def _engine_minor() -> tuple[int, int]:
-    import importlib.metadata as md
-
-    major, minor = md.version("exmergo-dex-core").split(".")[:2]
-    return int(major), int(minor)
+# Reconcile has spliced a declaration instead of reprinting it since 1.10.0,
+# in `maintain/declare.py`, new in that release (exmergo/dex#432, closing our
+# exmergo/dex#429). That is the `[dex]` floor since #271, so the tests below
+# assert the splice at every engine they run at. Until then a `SPLICE_FROM`
+# gate gave each of them a second arm asserting the reprint below 1.10.0,
+# which no engine the package installs beside can reach now.
 
 
 def _reconcile_and_apply(tmp_path, declaration, *findings):
@@ -1766,9 +1759,8 @@ def _reconcile_and_apply(tmp_path, declaration, *findings):
     plan and apply whatever edit came back through this format.
 
     Returns the proposals and the declaration as it reads afterwards, which is
-    the original when reconcile produced no edit: below 1.10.0 a schema finding
-    with no baseline is advisory, and that is one of the arms under test rather
-    than a reason to stop.
+    the original when reconcile produced no edit; the callers say whether that
+    is allowed.
     """
 
     from exmergo_dex_core.maintain import reconcile
@@ -1829,22 +1821,21 @@ class TestReconcileWritesIntoTheDeclarationRatherThanReprintingIt:
     for that. dex-core 1.10.0 changed the content to a byte-span splice into
     the original.
 
-    **Two arms in one test, and no skip.** Below 1.10.0 the reprint is asserted
-    - reproduced on the wheel, which is what #88 asked, instead of cited from
-    the drill - and from 1.10.0 the splice is. A version-gated skip would have
-    read green at the demonstrated pin (1.8.0) while asserting nothing there;
-    this way `suite` at 1.8.0 pins the reason the warning exists and
-    `engine-ends` at the ceiling pins the reason it can go. The finding is
-    `key_lost_uniqueness`, the one the drill applied: a `column_added` finding
-    is advisory below 1.10.0 with no profiled baseline and produces no edit, so
-    it cannot show the reprint at all (measured 2026-09-09, on #88).
+    **The splice is asserted at every engine, with no arm below it.** Until
+    #271 the test had two: below 1.10.0 it asserted the reprint, reproduced on
+    the wheel as #88 asked, so `suite` at the demonstrated pin, then 1.8.0,
+    pinned the reason the warning exists while `engine-ends` at the ceiling
+    pinned the reason it can go. 1.10.0 is the `[dex]` floor and the tested
+    pin since #271, so no engine the package installs beside reprints, and the
+    reprint is history here. The finding is `key_lost_uniqueness`, the one the
+    drill applied (measured 2026-09-09, on #88).
     """
 
     def test_the_unique_test_is_read_back_as_a_declared_key_at_every_engine(self, tmp_path):
-        """The parse, not the spelling: the splice writes `tests: [unique]`, a
-        flow sequence, and the reprint writes a block sequence. Both are the
-        same declared key to this package's reader, which is the property the
-        whole loop depends on."""
+        """The parse, not the spelling: the splice writes `is_weekend`'s test
+        as `tests: [unique]`, a flow sequence, beside `date`'s block sequence.
+        Both are declared keys to this package's reader, which is the property
+        the whole loop depends on."""
 
         from dagster_dex.declarations import parse_declarations
 
@@ -1856,7 +1847,7 @@ class TestReconcileWritesIntoTheDeclarationRatherThanReprintingIt:
             ("dim_date", ("is_weekend",)),
         }, after
 
-    def test_comments_survive_from_the_splicing_engine_and_are_lost_before_it(self, tmp_path):
+    def test_comments_survive_the_splice(self, tmp_path):
         import importlib.metadata as md
 
         after = _apply_a_unique_test(tmp_path)
@@ -1864,27 +1855,19 @@ class TestReconcileWritesIntoTheDeclarationRatherThanReprintingIt:
         lost = [comment for comment in comments if comment not in after]
         engine = md.version("exmergo-dex-core")
 
-        if _engine_minor() >= SPLICE_FROM:
-            assert lost == [], (
-                f"dex-core {engine} splices a declaration since 1.10.0, yet applying a "
-                f"reconcile edit through this format lost these comments: {lost}"
-            )
-            # Every original line is still there, in order: the splice inserted
-            # and touched nothing else. Asserted as a subsequence rather than as
-            # exact bytes so the spelling of the inserted line stays upstream's.
-            # `in` on an ITERATOR consumes it up to the match, so each original
-            # line must appear after the previous one was found - that is what
-            # makes this an order check and not a membership check.
-            remaining = iter(after.splitlines())
-            for line in COMMENTED_DECLARATION.splitlines():
-                assert line in remaining, f"the original line {line!r} is gone or reordered:\n{after}"
-        else:
-            assert lost == comments, (
-                f"dex-core {engine} predates the splice and reprints the whole document, "
-                f"which is why a downstream deployment's harvest warning exists. It should "
-                f"have lost every comment here and lost {lost}. If it lost none, SPLICE_FROM is stale "
-                "and that warning is dead one version earlier than recorded."
-            )
+        assert lost == [], (
+            f"dex-core {engine} splices a declaration since 1.10.0, yet applying a "
+            f"reconcile edit through this format lost these comments: {lost}"
+        )
+        # Every original line is still there, in order: the splice inserted
+        # and touched nothing else. Asserted as a subsequence rather than as
+        # exact bytes so the spelling of the inserted line stays upstream's.
+        # `in` on an ITERATOR consumes it up to the match, so each original
+        # line must appear after the previous one was found - that is what
+        # makes this an order check and not a membership check.
+        remaining = iter(after.splitlines())
+        for line in COMMENTED_DECLARATION.splitlines():
+            assert line in remaining, f"the original line {line!r} is gone or reordered:\n{after}"
 
 
 #: A declaration with a comment on every line a schema edit can replace, and
@@ -2027,10 +2010,11 @@ SCHEMA_DRIFT_KEYS = {("dim_date", ("date",))}
 
 #: (code, column, the finding's data, the comments the splice replaces, what
 #: the column's entry must show afterwards). Measured at 1.15.1 and 1.15.2
-#: before this was written down, and at 1.8.0 and 1.9.2 for the other arm,
-#: where every case is advisory. The drop of `date`, whose entry spans
-#: several lines (#142), was measured at 1.10.0, 1.15.1, 1.15.2 and 1.16.4,
-#: and at 1.8.0 and 1.9.2 for the other arm.
+#: before this was written down, and at 1.8.0 and 1.9.2 for the arm below
+#: the splice, where every case is advisory; #271 removed that arm with the
+#: floor's move to 1.10. The drop of `date`, whose entry spans several lines
+#: (#142), was measured at 1.10.0, 1.15.1, 1.15.2 and 1.16.4, and at 1.8.0
+#: and 1.9.2 for that arm.
 SCHEMA_SPLICES = [
     pytest.param("column_added", "fiscal_week", {"data_type": "INTEGER"}, [], "present", id="added"),
     pytest.param("column_dropped", "fiscal_year", {}, ["# last column"], "absent", id="dropped"),
@@ -2077,10 +2061,10 @@ class TestASchemaEditLosesOnlyTheCommentsOnTheLinesItReplaces:
     An edit that REPLACES bytes can: it must lose exactly the comments on the
     lines it replaces and keep every other one, in order.
 
-    Two arms by installed engine minor and no skip, as above. From 1.10.0 each
-    code reaches `maintain/declare.py` and is spliced. Below it the same finding
-    with no profiled baseline is advisory and produces no edit, so the file must
-    come back unchanged, which is also what the drill could and could not show.
+    Each code reaches `maintain/declare.py` and is spliced, at every engine
+    from the `[dex]` floor. Below 1.10.0 the same finding with no profiled
+    baseline was advisory and produced no edit, which is what the drill could
+    and could not show; that arm went with the floor's move to 1.10 (#271).
     """
 
     @pytest.mark.parametrize(("code", "column", "data", "expected", "landed"), SCHEMA_SPLICES)
@@ -2093,82 +2077,74 @@ class TestASchemaEditLosesOnlyTheCommentsOnTheLinesItReplaces:
 
         from dagster_dex.declarations import parse_declarations
 
-        proposals, after = _reconcile_and_apply(
+        _proposals, after = _reconcile_and_apply(
             tmp_path, COMMENTED_FOR_SCHEMA_DRIFT, _schema_finding(code, column, **data)
         )
         comments = re.findall(r"#[^\n]*", COMMENTED_FOR_SCHEMA_DRIFT)
         lost = [comment for comment in comments if comment not in after]
         engine = md.version("exmergo-dex-core")
 
-        if _engine_minor() >= SPLICE_FROM:
-            assert after != COMMENTED_FOR_SCHEMA_DRIFT, (
-                f"dex-core {engine} splices {code} into a declaration since 1.10.0, "
-                "yet applying the reconcile plan left the file unchanged"
-            )
-            assert lost == expected, (
-                f"dex-core {engine}: {code} on {column} should lose exactly {expected}, "
-                f"the comments on the lines it replaces, and lost {lost}:\n{after}"
-            )
-            entry = _column_entry(after, column)
-            assert LANDED[landed](entry), (
-                f"dex-core {engine}: {code} on {column} lost the right comments, but "
-                f"the edit did not land: {column}'s entry should be {landed!r} and "
-                f"reads {entry!r}:\n{after}"
-            )
-            # Every line the edit did not replace is still there, in order; `in`
-            # on an iterator is the order check. The replaced lines are the ones
-            # carrying an expected loss and, for a dropped column, its whole
-            # entry as `_column_entry` reads it off the original (#142). Taking
-            # only the lines with a comment worked for `fiscal_year`, whose
-            # entry is one line, and failed for `date`, whose `- name:` line
-            # carries none. Lines are compared as text, which is exact while no
-            # line of a dropped entry repeats elsewhere in the fixture.
-            replaced = {
-                line
-                for line in COMMENTED_FOR_SCHEMA_DRIFT.splitlines()
-                if any(comment in line for comment in expected)
-            }
-            if code == "column_dropped":
-                replaced.update(_column_entry(COMMENTED_FOR_SCHEMA_DRIFT, column))
-            remaining = iter(after.splitlines())
-            for line in COMMENTED_FOR_SCHEMA_DRIFT.splitlines():
-                if line in replaced:
-                    continue
-                assert line in remaining, f"the original line {line!r} is gone or reordered:\n{after}"
-            # Read back as this package reads it (#143), as the class above
-            # does: the spliced file parses with no note and declares the keys
-            # the original did, less any on a dropped column.
-            keys, _joins, notes = parse_declarations({"declarations/dim_date.yml": after})
-            read = {(k.model, k.columns) for k in keys}
-            kept = {
-                key for key in SCHEMA_DRIFT_KEYS if not (code == "column_dropped" and column in key[1])
-            }
-            assert notes == [], (
-                f"dex-core {engine}: {code} on {column} reads back with notes {notes}:\n{after}"
-            )
-            assert read == kept, (
-                f"dex-core {engine}: {code} on {column} reads back keys {sorted(read)} "
-                f"where {sorted(kept)} were declared:\n{after}"
-            )
-            # `parse_declarations` reads no column list, so the columns and
-            # their `not_null` are read off the parsed document, compared whole
-            # with the original's plus the one change. From 1.10.0 the engine
-            # re-parses its own splice and refuses one whose columns or tests
-            # disagree with the edit, so this is a backstop behind that check;
-            # the notes and keys above are this package's own reader.
-            parsed = _normalised(yaml.safe_load(after))
-            wanted = _normalised(_as_landed(column, landed))
-            assert parsed == wanted, (
-                f"dex-core {engine}: {code} on {column} reads right as lines, but the "
-                f"parsed document is {parsed!r} where {wanted!r} was wanted:\n{after}"
-            )
-        else:
-            assert after == COMMENTED_FOR_SCHEMA_DRIFT, (
-                f"dex-core {engine} predates the splice, where {code} with no profiled "
-                f"baseline is advisory and writes nothing, yet the file changed:\n{after}"
-            )
-            assert [p.kind for p in proposals] == ["advisory"], proposals
-            assert "no profiled baseline" in proposals[0].action, proposals[0].action
+        assert after != COMMENTED_FOR_SCHEMA_DRIFT, (
+            f"dex-core {engine} splices {code} into a declaration since 1.10.0, "
+            "yet applying the reconcile plan left the file unchanged"
+        )
+        assert lost == expected, (
+            f"dex-core {engine}: {code} on {column} should lose exactly {expected}, "
+            f"the comments on the lines it replaces, and lost {lost}:\n{after}"
+        )
+        entry = _column_entry(after, column)
+        assert LANDED[landed](entry), (
+            f"dex-core {engine}: {code} on {column} lost the right comments, but "
+            f"the edit did not land: {column}'s entry should be {landed!r} and "
+            f"reads {entry!r}:\n{after}"
+        )
+        # Every line the edit did not replace is still there, in order; `in`
+        # on an iterator is the order check. The replaced lines are the ones
+        # carrying an expected loss and, for a dropped column, its whole
+        # entry as `_column_entry` reads it off the original (#142). Taking
+        # only the lines with a comment worked for `fiscal_year`, whose
+        # entry is one line, and failed for `date`, whose `- name:` line
+        # carries none. Lines are compared as text, which is exact while no
+        # line of a dropped entry repeats elsewhere in the fixture.
+        replaced = {
+            line
+            for line in COMMENTED_FOR_SCHEMA_DRIFT.splitlines()
+            if any(comment in line for comment in expected)
+        }
+        if code == "column_dropped":
+            replaced.update(_column_entry(COMMENTED_FOR_SCHEMA_DRIFT, column))
+        remaining = iter(after.splitlines())
+        for line in COMMENTED_FOR_SCHEMA_DRIFT.splitlines():
+            if line in replaced:
+                continue
+            assert line in remaining, f"the original line {line!r} is gone or reordered:\n{after}"
+        # Read back as this package reads it (#143), as the class above
+        # does: the spliced file parses with no note and declares the keys
+        # the original did, less any on a dropped column.
+        keys, _joins, notes = parse_declarations({"declarations/dim_date.yml": after})
+        read = {(k.model, k.columns) for k in keys}
+        kept = {
+            key for key in SCHEMA_DRIFT_KEYS if not (code == "column_dropped" and column in key[1])
+        }
+        assert notes == [], (
+            f"dex-core {engine}: {code} on {column} reads back with notes {notes}:\n{after}"
+        )
+        assert read == kept, (
+            f"dex-core {engine}: {code} on {column} reads back keys {sorted(read)} "
+            f"where {sorted(kept)} were declared:\n{after}"
+        )
+        # `parse_declarations` reads no column list, so the columns and
+        # their `not_null` are read off the parsed document, compared whole
+        # with the original's plus the one change. From 1.10.0 the engine
+        # re-parses its own splice and refuses one whose columns or tests
+        # disagree with the edit, so this is a backstop behind that check;
+        # the notes and keys above are this package's own reader.
+        parsed = _normalised(yaml.safe_load(after))
+        wanted = _normalised(_as_landed(column, landed))
+        assert parsed == wanted, (
+            f"dex-core {engine}: {code} on {column} reads right as lines, but the "
+            f"parsed document is {parsed!r} where {wanted!r} was wanted:\n{after}"
+        )
 
 
 def _snowflake_finding(axis, code, column, **data):
@@ -2198,8 +2174,9 @@ class TestAnUpperCaseTableStoresAPlanForItsLowerCaseDeclaration:
     """
 
     def test_a_lost_key_on_the_table_stores_a_plan_at_every_engine(self, tmp_path):
-        """The grain finding reaches the write path below 1.10.0 too, so this is
-        the pin the demonstrated engine runs.
+        """The grain finding, which reached the write path below 1.10.0 too.
+        Until the floor moved to 1.10 (#271) this was the one test here the
+        demonstrated pin reached the write path in; from the floor both do.
 
         The column is spelled as the declaration spells it. Whether a finding's
         `IS_WEEKEND` matches `- name: is_weekend` is the engine's comparison
@@ -2219,17 +2196,17 @@ class TestAnUpperCaseTableStoresAPlanForItsLowerCaseDeclaration:
         keys, _joins, _notes = parse_declarations({"declarations/dim_date.yml": after})
         assert ("dim_date", ("is_weekend",)) in {(k.model, k.columns) for k in keys}, after
 
-    def test_its_drift_stores_a_plan_from_the_splicing_engine_and_is_advisory_before_it(self, tmp_path):
+    def test_its_drift_stores_a_plan_for_the_lower_case_file(self, tmp_path):
         """The three codes #141 was filed with, on this fixture's columns and in
         Snowflake's case.
 
-        From 1.10.0 the added column is spliced into `dim_date.yml`, and no
-        proposal names the upper-case file. What the drop and the nullability
-        change do is the engine's column comparison and is not asserted: the
-        drop matches case-blind from 1.15.2 and is advisory before it, and the
-        nullability change is advisory throughout. Below 1.10.0 a schema finding
-        with no profiled baseline is advisory whatever the placement, so the
-        file must come back unchanged.
+        The added column is spliced into `dim_date.yml`, and no proposal names
+        the upper-case file. What the drop and the nullability change do is the
+        engine's column comparison and is not asserted: the drop matches
+        case-blind from 1.15.2 and is advisory before it, and the nullability
+        change is advisory throughout. Below 1.10.0, under the floor since
+        #271, a schema finding with no profiled baseline was advisory whatever
+        the placement.
         """
 
         import importlib.metadata as md
@@ -2243,19 +2220,12 @@ class TestAnUpperCaseTableStoresAPlanForItsLowerCaseDeclaration:
         )
         engine = md.version("exmergo-dex-core")
 
-        if _engine_minor() >= SPLICE_FROM:
-            assert _column_entry(after, "FISCAL_WEEK") is not None, (
-                f"dex-core {engine} splices a declaration since 1.10.0, yet no plan "
-                f"declaring FISCAL_WEEK was stored for DIM_DATE: {proposals!r}\n{after}"
-            )
-            named = [p.action for p in proposals if "DIM_DATE.yml" in p.action]
-            assert named == [], named
-        else:
-            assert after == COMMENTED_FOR_SCHEMA_DRIFT, (
-                f"dex-core {engine} predates the splice, yet the file changed:\n{after}"
-            )
-            assert {p.kind for p in proposals} == {"advisory"}, proposals
-            assert all("no profiled baseline" in p.action for p in proposals), proposals
+        assert _column_entry(after, "FISCAL_WEEK") is not None, (
+            f"dex-core {engine} splices a declaration since 1.10.0, yet no plan "
+            f"declaring FISCAL_WEEK was stored for DIM_DATE: {proposals!r}\n{after}"
+        )
+        named = [p.action for p in proposals if "DIM_DATE.yml" in p.action]
+        assert named == [], named
 
 
 #: A declaration with no test list anywhere in it. dex-core 1.12.7 gives such
@@ -2299,11 +2269,9 @@ ROUND_TRIPS = [
 ]
 
 
-#: The engine minor `maintain.declare` arrived in: absent at 1.9.2, the last
-#: 1.9 release, and present at 1.10.0, the release `SPLICE_FROM` names for
-#: the splice. Kept apart because they are two facts that happen to share a
-#: release, and released versions do not change.
-DECLARE_FROM = (1, 10)
+# `maintain.declare` arrived in 1.10.0, absent at 1.9.2, the last 1.9
+# release. That is the `[dex]` floor since #271, so `_declaration_edits`
+# imports it with no gate, where a `DECLARE_FROM` gate skipped below it.
 
 
 def _read_back(tmp_path):
@@ -2327,23 +2295,15 @@ def _read_back(tmp_path):
 
 
 def _declaration_edits():
-    """dex-core's reconcile accumulator, or a skip on an engine that predates it.
+    """dex-core's reconcile accumulator.
 
-    The engine's version decides the skip, not a failed import. That is why
-    this is not `pytest.importorskip`, which skips on any `ModuleNotFoundError`:
-    importing `maintain.declare` needs `sqlglot`, so a run without it would
-    skip at 1.12.7 while the reconcile tests beside this one error, and a
-    release that moved the module would skip rather than go red. From 1.10.0
-    a failed import is a failure.
+    Never a skip: every engine the `[dex]` range admits ships it. It is not
+    `pytest.importorskip`, which skips on any `ModuleNotFoundError`: importing
+    `maintain.declare` needs `sqlglot`, so a run without it would skip while
+    the reconcile tests beside this one error, and a release that moved the
+    module would skip rather than go red. A failed import is a failure.
     """
 
-    import importlib.metadata as md
-
-    if _engine_minor() < DECLARE_FROM:
-        pytest.skip(
-            f"exmergo-dex-core {md.version('exmergo-dex-core')} predates "
-            f"maintain.declare, which arrived in {DECLARE_FROM[0]}.{DECLARE_FROM[1]}.0"
-        )
     from exmergo_dex_core.maintain.declare import DeclarationEdits
 
     return DeclarationEdits
@@ -2359,13 +2319,13 @@ class TestTheKeyReconcileWritesIsAKeyThisPackageReads:
     that spelling is upstream's, and the claim here is only that whatever it
     writes, dex reads back.
 
-    **Two depths, and only the shallow one skips.** The first drives
-    `DeclarationEdits` directly, the accumulator that picks the key and the
-    seam the issue's reproduction names. The second goes through
-    `reconcile.build`, `plans.plan` and `plans.apply` into this format's own
-    `write_edits`, all of which exist at every engine in the range, so `suite`
-    at the demonstrated pin still asserts the round trip instead of reading
-    green over a skip - the argument the class above makes for itself.
+    **Two depths.** The first drives `DeclarationEdits` directly, the
+    accumulator that picks the key and the seam the issue's reproduction
+    names. The second goes through `reconcile.build`, `plans.plan` and
+    `plans.apply` into this format's own `write_edits`. Until the floor moved
+    to 1.10 (#271) the first skipped below it, where `maintain.declare` did
+    not exist, and the second was the one `suite` at the demonstrated pin,
+    then 1.8.0, asserted the round trip through.
     """
 
     @pytest.mark.parametrize(("declaration", "column", "expected"), ROUND_TRIPS)
@@ -2788,9 +2748,9 @@ def _verify(tmp_path, *, violated: bool, assets: str, **options):
     columns, source) per finding, its warnings, whether the engine judges a
     format's declared foreign keys, and the records it kept for them.
 
-    **The engine's version decides the skip, never a failed import**, the way
-    `_declaration_edits` decides its own: below 1.12.5 verify cannot judge this
-    format at all, so there is nothing to assert. From 1.12.5 a missing
+    **The engine's version decides the skip, never a failed import**: below
+    1.12.5 verify cannot judge this format at all, so there is nothing to
+    assert. From 1.12.5 a missing
     `duckdb` or a moved import is a failure, so a cell that forgot to install
     the warehouse goes red instead of reading green over a skip.
     """
