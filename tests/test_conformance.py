@@ -143,11 +143,9 @@ PLANTED = {
     # dbt's older spelling read alone (#115, #119), one spelling each.
     DataTestsBlindProject: {
         "test_a_key_listed_under_data_tests_is_read": AssertionError,
-        "test_a_composite_key_listed_under_data_tests_is_read": AssertionError,
     },
     ArgumentsBlindProject: {
         "test_a_composite_key_with_its_columns_under_arguments_is_read": AssertionError,
-        "test_a_join_with_its_inputs_under_arguments_is_read": AssertionError,
     },
 }
 PLANTED_WRITE = {

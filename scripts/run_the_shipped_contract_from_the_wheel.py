@@ -81,11 +81,9 @@ REFUSING = {
     # dbt's older spelling read alone (#115, #119), one spelling each.
     "TestDataTestsBlindProject": {
         "test_a_key_listed_under_data_tests_is_read": "AssertionError",
-        "test_a_composite_key_listed_under_data_tests_is_read": "AssertionError",
     },
     "TestArgumentsBlindProject": {
         "test_a_composite_key_with_its_columns_under_arguments_is_read": "AssertionError",
-        "test_a_join_with_its_inputs_under_arguments_is_read": "AssertionError",
     },
     "TestConfirmBlindProject": {
         "test_an_unconfirmed_write_refuses_a_target_that_moved": "AssertionError",

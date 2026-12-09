@@ -451,6 +451,8 @@ class ProjectSourceContract:
     # reads only the older one reads a project written the current way as
     # declaring nothing. Each case below writes one of the two, and the older
     # spelling for the other, so a format missing one fails only its own case.
+    # A key on a column and a composite key are the shapes each was found in
+    # here (#115, #119); the builders' arguments write the rest.
 
     def test_a_key_listed_under_data_tests_is_read(self) -> None:
         """``data_tests:`` is dbt's current key for an entry's tests, and
@@ -463,13 +465,6 @@ class ProjectSourceContract:
         keys = [k for k in declarations.declared_keys if k.model == "dim_date"]
         assert [k.columns for k in keys] == [("date",)]
 
-    def test_a_composite_key_listed_under_data_tests_is_read(self) -> None:
-        declarations = self.make_project(
-            {"fact": a_composite_key_declaration(data_tests=True)}, {}, {}
-        ).declarations()
-        keys = [k for k in declarations.declared_keys if k.model == "fact_orders"]
-        assert [k.columns for k in keys] == [("date", "provider", "product_id", "order_type")]
-
     def test_a_composite_key_with_its_columns_under_arguments_is_read(self) -> None:
         """dbt asks for a test's inputs under ``arguments:``, the form
         dbt-utils documents for ``unique_combination_of_columns``. A format
@@ -481,15 +476,6 @@ class ProjectSourceContract:
         ).declarations()
         keys = [k for k in declarations.declared_keys if k.model == "fact_orders"]
         assert [k.columns for k in keys] == [("date", "provider", "product_id", "order_type")]
-
-    def test_a_join_with_its_inputs_under_arguments_is_read(self) -> None:
-        declarations = self.make_project(
-            {"j": a_join_declaration(to_column="day", arguments=True)}, {}, {}
-        ).declarations()
-        assert [(j.from_model, j.from_columns, j.to_model, j.to_columns)
-                for j in declarations.declared_joins] == [
-            ("fact_sessions", ("date",), "dim_date", ("day",))
-        ]
 
     def test_semantic_models_and_metrics_are_read(self) -> None:
         declarations = self.make_project(

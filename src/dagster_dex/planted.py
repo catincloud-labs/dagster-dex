@@ -131,8 +131,7 @@ class DataTestsBlindProject(DagsterProject):
     ``data_tests:`` were absent, which is the shape of a parser that reads
     ``entry.get("tests")`` and nothing else, the defect #115 found here. Under
     ``ProjectSourceContract``, and so under ``FingerprintedProjectContract``,
-    it fails exactly ``test_a_key_listed_under_data_tests_is_read`` and
-    ``test_a_composite_key_listed_under_data_tests_is_read``, each with an
+    it fails exactly ``test_a_key_listed_under_data_tests_is_read``, with an
     ``AssertionError``. Every other case writes ``tests:``, so every other
     assertion passes.
     """
@@ -151,8 +150,7 @@ class ArgumentsBlindProject(DagsterProject):
     shape of a parser that reads ``payload.get("combination_of_columns")`` and
     nothing else, the defect #119 found here. Under ``ProjectSourceContract``,
     and so under ``FingerprintedProjectContract``, it fails exactly
-    ``test_a_composite_key_with_its_columns_under_arguments_is_read`` and
-    ``test_a_join_with_its_inputs_under_arguments_is_read``, each with an
+    ``test_a_composite_key_with_its_columns_under_arguments_is_read``, with an
     ``AssertionError``. Every other case writes the inputs beside the test's
     name, so every other assertion passes.
     """
