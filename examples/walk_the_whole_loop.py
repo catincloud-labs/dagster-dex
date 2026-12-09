@@ -647,7 +647,7 @@ def main() -> int:  # noqa: C901 -- one walk, its legs in the order the README p
                 "semantic_model_count": semantic_layer.get("semantic_model_count"),
                 "metric_count": semantic_layer.get("metric_count"),
             }
-            == {"semantic_model_count": 1, "metric_count": 1},
+            == {"semantic_model_count": 1, "metric_count": 2},
             "semantic_layer was {}".format(semantic_layer),
         )
         if not announce(
