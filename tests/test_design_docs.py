@@ -23,6 +23,23 @@ convention and is not itself a document):
     tree (#249, ruling 3.5). A link form this file does not read is refused
     rather than skipped.
 
+And, per table, that the tables listing a set the code holds list exactly
+that set (#249, rulings 5.5, 6.1, 7.4 and 7.9):
+
+  - the two tier tables, in the repository's `README.md` and `AGENTS.md`,
+    name the protocols `tier_of` tests, read from its source;
+  - the write tier's table names the frozen dataclasses in
+    `dagster_dex.protocol.__all__`, the contracts table the `*Contract`
+    classes in `dagster_dex.conformance.__all__`, each of whose *Tier* cells
+    begins with a tier `tier_of` returns, and *Step 2* the functions in
+    `dagster_dex.declarations.__all__`;
+  - the jobs table names every job of the workflows its *Workflow* column
+    names, by the name GitHub shows, apart from the jobs `_JOBS_LEFT_OUT`
+    gives a reason for; the axes table's *Job* column names job ids that
+    exist;
+  - the guard table's *Kind* cells hold only `_KINDS`, which its lead-in
+    defines exactly; and `docs/design/README.md` states `_STATUSES`.
+
 **What it cannot check is whether the prose is true.** A document whose named
 paths and symbols all exist can still describe them wrongly; the Reviewed line
 is the record of someone having read the two side by side.
@@ -34,17 +51,53 @@ every engine import to the call that needs it.
 
 from __future__ import annotations
 
+import ast
+import dataclasses
 import importlib
+import inspect
 import os
 import re
+import textwrap
 from pathlib import Path
 
 import pytest
+import yaml
+
+from dagster_dex import conformance, declarations, protocol
 
 REPO = Path(__file__).resolve().parent.parent
 DESIGN = REPO / "docs" / "design"
+WORKFLOWS = REPO / ".github" / "workflows"
+VERIFICATION = DESIGN / "verification.md"
 
 _STATUSES = frozenset({"living", "frozen", "dead"})
+#: The kinds of red arm a *Kind* cell of *Where each guard's red arm lives*
+#: may hold: `standing`, `recorded`, both as `standing and recorded`, in this
+#: order, or `none` alone. The table's lead-in defines exactly these words
+#: (#249, rulings 6.1 and 7.9); where an arm was recorded is said in the *Red
+#: arm* cell.
+_KINDS = ("standing", "recorded", "none")
+#: The jobs *The jobs, and what each one proves* leaves out on purpose, by
+#: workflow and job id, each with its reason (#249, ruling 5.5). A job of a
+#: workflow the table names is in the table or here, never both and never
+#: neither.
+_JOBS_LEFT_OUT = {
+    ("checks.yml", "markdown"): "lints the Markdown's form; it holds no claim about the package",
+    ("checks.yml", "closing-keywords"): "a vendored guard on the pull request's text, not on the package",
+    ("checks.yml", "pr-title"): "a vendored guard on the pull request's title, not on the package",
+    ("checks.yml", "pull-request-target"): "a vendored guard on the workflows' triggers, not on the package",
+    ("checks.yml", "third-party-pins"): "a vendored guard on the workflows' action pins, not on the package",
+    ("checks.yml", "power-of-ten"): (
+        "the vendored coding-standard checker; the standard's claim is stated in AGENTS.md, "
+        "*Change workflow*, and its red arm is the guard table's vendored row"
+    ),
+    ("publish.yml", "publish"): (
+        "uploads a tagged release; it acts rather than checks, and the release path is left "
+        "out of the guard table on this page too"
+    ),
+    ("publish.yml", "release"): "creates the GitHub Release for a tag after `publish`; it acts rather than checks",
+    ("publish.yml", "rehearse"): "the upload rehearsed against TestPyPI on a dispatch; it acts rather than checks",
+}
 _LABELS = ["Status", "Describes", "Reviewed"]
 _BULLET = re.compile(r"^- \*\*(\w+):\*\*\s*(.*)$")
 _TICKED = re.compile(r"`([^`]+)`")
@@ -330,3 +383,223 @@ def test_the_slug_matches_github_on_a_heading_with_code_and_quotes():
 
     heading = 'The names in `protocol.py` are OURS, and must not be "fixed" to match'
     assert _slug(heading) == "the-names-in-protocolpy-are-ours-and-must-not-be-fixed-to-match"
+
+
+def _section(path: Path, heading: str) -> list[str]:
+    """The lines under ``heading`` in ``path``, up to the next heading of any
+    level, fenced code removed. A heading that is not there fails, so a
+    renamed section cannot leave its table unread."""
+
+    lines = _FENCE.sub("", path.read_text(encoding="utf-8")).splitlines()
+    starts = [i for i, line in enumerate(lines) if re.fullmatch(r"#{1,6} " + re.escape(heading) + r"\s*", line)]
+    assert len(starts) == 1, f"{path.name}: expected one heading {heading!r}, found {len(starts)}"
+    section: list[str] = []
+    for line in lines[starts[0] + 1 :]:
+        if _HEADING.match(line):
+            break
+        section.append(line)
+    return section
+
+
+def _cells(line: str) -> list[str]:
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def _table(path: Path, heading: str, first: str) -> list[dict[str, str]]:
+    """The rows of the table under ``heading`` whose header's first cell is
+    ``first``, each keyed by the header. A table with no rows fails: every
+    comparison below would pass vacuously on one."""
+
+    section = _section(path, heading)
+    header = [i for i, line in enumerate(section) if line.startswith("|") and _cells(line)[0] == first]
+    assert len(header) == 1, f"{path.name}, {heading!r}: expected one table headed {first!r}"
+    names = _cells(section[header[0]])
+    rows: list[dict[str, str]] = []
+    for line in section[header[0] + 2 :]:
+        if not line.startswith("|"):
+            break
+        rows.append(dict(zip(names, _cells(line))))
+    assert rows, f"{path.name}, {heading!r}: the table has no rows"
+    return rows
+
+
+def _tier_of_protocols() -> dict[str, int]:
+    """Each protocol `tier_of` tests, with the tier its branch returns, read
+    from the function's source: `if isinstance(project, X): return N`."""
+
+    tree = ast.parse(textwrap.dedent(inspect.getsource(protocol.tier_of)))
+    tested: dict[str, int] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If) and isinstance(node.test, ast.Call):
+            if isinstance(node.test.func, ast.Name) and node.test.func.id == "isinstance":
+                returned = node.body[0]
+                assert isinstance(returned, ast.Return) and isinstance(returned.value, ast.Constant)
+                tested[ast.unparse(node.test.args[1])] = returned.value.value
+    assert tested, "no `isinstance` branch read out of `tier_of`; the reader no longer matches its shape"
+    return tested
+
+
+def _both_ways(listed: list[str], held: set[str]) -> list[str]:
+    repeated = sorted({name for name in listed if listed.count(name) > 1})
+    return (
+        [f"no row for {name}" for name in sorted(held - set(listed))]
+        + [f"a row naming {name}, which is not in the code" for name in sorted(set(listed) - held)]
+        + [f"more than one row naming {name}" for name in repeated]
+    )
+
+
+def _first_ticked(cell: str, prefix: str = "") -> str:
+    """The name in the first code span of ``cell``, its ``prefix`` and any
+    method after it removed: `ProjectSource.declarations()` is
+    `ProjectSource`."""
+
+    ticked = _TICKED.findall(cell)
+    assert ticked, f"a cell names nothing in backticks: {cell!r}"
+    name = ticked[0]
+    assert name.startswith(prefix), f"{name!r} does not start with {prefix!r}"
+    return name[len(prefix) :].split(".")[0].split("(")[0]
+
+
+@pytest.mark.parametrize(
+    "name, heading, column",
+    [
+        ("README.md", "The seam, in three tiers", "Tier"),
+        ("AGENTS.md", 'The names in `protocol.py` are OURS, and must not be "fixed" to match', "here"),
+    ],
+    ids=["README.md", "AGENTS.md"],
+)
+def test_a_tier_table_names_the_protocols_tier_of_tests(name: str, heading: str, column: str):
+    listed = [_first_ticked(row[column]) for row in _table(REPO / name, heading, column)]
+    wrong = _both_ways(listed, set(_tier_of_protocols()))
+    assert not wrong, f"{name}, {heading!r}: {wrong}"
+
+
+def test_the_write_tiers_table_names_the_frozen_dataclasses():
+    held = set()
+    for name in protocol.__all__:
+        found = getattr(protocol, name)
+        if isinstance(found, type) and dataclasses.is_dataclass(found) and found.__dataclass_params__.frozen:
+            held.add(name)
+    rows = _table(DESIGN / "implementing-a-format.md", "The seam, in tiers", "Type")
+    listed = [_first_ticked(row["Type"], "dagster_dex.protocol.") for row in rows]
+    wrong = _both_ways(listed, held)
+    assert not wrong, f"implementing-a-format.md, the write tier's vocabulary: {wrong}"
+
+
+def _contract_rows() -> list[dict[str, str]]:
+    return _table(DESIGN / "implementing-a-format.md", "The contracts and their hooks", "Contract")
+
+
+def test_the_contracts_table_names_the_contracts_conformance_exports():
+    held = {
+        name
+        for name in conformance.__all__
+        if name.endswith("Contract") and isinstance(getattr(conformance, name), type)
+    }
+    listed = [_first_ticked(row["Contract"], "dagster_dex.conformance.") for row in _contract_rows()]
+    wrong = _both_ways(listed, held)
+    assert not wrong, f"implementing-a-format.md, *The contracts and their hooks*: {wrong}"
+
+
+def test_every_tier_cell_begins_with_a_tier_tier_of_returns():
+    tiers = set(_tier_of_protocols().values())
+    wrong = [
+        row["Tier"]
+        for row in _contract_rows()
+        if not (re.match(r"\d+\b", row["Tier"]) and int(row["Tier"].split(",")[0].split()[0]) in tiers)
+    ]
+    assert not wrong, f"*Tier* cells that do not begin with one of {sorted(tiers)}: {wrong}"
+
+
+def test_step_2_names_the_parsers_declarations_exports():
+    held = {name for name in declarations.__all__ if inspect.isfunction(getattr(declarations, name))}
+    rows = _table(DESIGN / "dagster-to-dex.md", "Step 2: the declarations, and the neutral model", "Constructor argument")
+    listed = [_first_ticked(row["Parser"], "dagster_dex.declarations.") for row in rows]
+    wrong = _both_ways(listed, held)
+    assert not wrong, f"dagster-to-dex.md, *Step 2*: {wrong}"
+
+
+def _jobs(workflow: str) -> dict[str, str]:
+    """Each job of ``workflow`` by id, with the name GitHub shows for it: its
+    `name:`, matrix expressions included, or its id where it has none."""
+
+    data = yaml.safe_load((WORKFLOWS / workflow).read_text(encoding="utf-8"))
+    return {job_id: str(job.get("name", job_id)) for job_id, job in data["jobs"].items()}
+
+
+def _shown_as(name: str) -> re.Pattern[str]:
+    """A job's name as a pattern a table cell is matched against in full: a
+    matrix expression stands for one word, so `python 3.x (engine-free)`
+    reads `python ${{ matrix.python }} (engine-free)`."""
+
+    return re.compile(r"\S+".join(re.escape(part) for part in re.split(r"\$\{\{.*?\}\}", name)))
+
+
+def test_the_jobs_table_names_every_job_of_its_workflows():
+    rows = _table(VERIFICATION, "The jobs, and what each one proves", "Job")
+    wrong: list[str] = []
+    named: set[tuple[str, str]] = set()
+    workflows: set[str] = set()
+    for row in rows:
+        workflow = _first_ticked(row["Workflow"]) + ".yml"
+        workflows.add(workflow)
+        jobs = _jobs(workflow)
+        if not _TICKED.findall(row["Job"]):
+            wrong.append(f"the row {row['Job']!r} names no job in backticks")
+        for shown in _TICKED.findall(row["Job"]):
+            hits = [job_id for job_id, name in jobs.items() if _shown_as(name).fullmatch(shown)]
+            if len(hits) == 1 and (workflow, hits[0]) in named:
+                wrong.append(f"more than one row naming {shown!r}")
+            if len(hits) == 1:
+                named.add((workflow, hits[0]))
+            else:
+                wrong.append(f"the row {shown!r} matches {len(hits)} jobs of {workflow}, not one")
+    every = {(workflow, job_id) for workflow in workflows for job_id in _jobs(workflow)}
+    wrong += [f"{job} is neither in the table nor left out" for job in sorted(every - named - _JOBS_LEFT_OUT.keys())]
+    wrong += [f"{job} is both in the table and left out" for job in sorted(named & _JOBS_LEFT_OUT.keys())]
+    wrong += [f"{job} is left out but is no job of a named workflow" for job in sorted(_JOBS_LEFT_OUT.keys() - every)]
+    assert not wrong, f"verification.md, *The jobs, and what each one proves*: {wrong}"
+
+
+def test_the_axes_table_names_jobs_that_exist():
+    ids = {job_id for path in WORKFLOWS.glob("*.yml") for job_id in _jobs(path.name)}
+    rows = _table(VERIFICATION, "The axes CI runs", "Axis")
+    named = [name for row in rows for name in _TICKED.findall(row["Job"]) if not name.endswith(".yml")]
+    assert named, "the axes table's *Job* column names no job"
+    wrong = [name for name in named if name not in ids]
+    assert not wrong, f"verification.md, *The axes CI runs*: *Job* cells naming no job id: {wrong}"
+
+
+def _guard_section() -> list[str]:
+    return _section(VERIFICATION, "Where each guard's red arm lives")
+
+
+def _is_a_kind(cell: str) -> bool:
+    """`none` alone, or one or both of the other kinds, in `_KINDS`'s order."""
+
+    words = cell.split(" and ")
+    if words == ["none"]:
+        return True
+    return words == [kind for kind in _KINDS if kind != "none" and kind in words]
+
+
+def test_every_kind_cell_holds_only_the_defined_kinds():
+    rows = _table(VERIFICATION, "Where each guard's red arm lives", "Guard")
+    wrong = [f"{row['Guard']}: {row['Kind']!r}" for row in rows if not _is_a_kind(row["Kind"])]
+    assert not wrong, f"*Kind* cells holding other than {sorted(_KINDS)}: {wrong}"
+
+
+def test_the_guard_tables_lead_in_defines_exactly_the_kinds():
+    section = _guard_section()
+    table = next(i for i, line in enumerate(section) if line.startswith("|"))
+    lead_in = " ".join(section[:table])
+    defined = {word.lower() for word in re.findall(r"\b(\w+) means\b", lead_in)}
+    assert defined == set(_KINDS), f"the lead-in defines {sorted(defined)}; the *Kind* cells take {sorted(_KINDS)}"
+
+
+def test_the_design_readme_states_the_statuses_the_header_check_takes():
+    text = (DESIGN / "README.md").read_text(encoding="utf-8")
+    statement = re.findall(r"^- \*\*Status\*\* is (.*?), as the first word", text, re.M)
+    assert len(statement) == 1, "docs/design/README.md: expected one statement of the Status vocabulary"
+    stated = set(_TICKED.findall(statement[0]))
+    assert stated == _STATUSES, f"docs/design/README.md states {sorted(stated)}; the check takes {sorted(_STATUSES)}"

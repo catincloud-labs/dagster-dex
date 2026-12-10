@@ -33,7 +33,9 @@
   at `961fe6d`; the sections the signer check touches written 2026-12-09 on
   #286's branch, read against `main` at `04a7404`; the guard table's rows for
   the package's own lists written 2026-12-09 on #288's branch, read against
-  `main` at `5224544`
+  `main` at `5224544`; the jobs, axes and guard tables and the sections that
+  name the required checks and the design documents' check written 2026-12-09
+  on #293's branch, read against `main` at `eee58e2`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -122,8 +124,13 @@ on a dispatch, though both follow `build`.
 | `dbt newest` | `dbt-newest.yml` | The dbt checks every pull request runs against pinned revisions of dbt's published files still pass against the newest of each; says nothing when they do |
 | `pr-hygiene` | `pr-hygiene.yml` | The pull request says how it was verified and carries one `deploy:` label |
 
-The required checks on `main` are `markdown`, `closing keywords` and `tests`,
-read from the branch rules (the command is in
+The table leaves out the jobs that check the change's text, lint or run a
+vendored guard, and the jobs that release rather than check; `_JOBS_LEFT_OUT`
+in `tests/test_design_docs.py` names each with its reason, and that file holds
+the table to the jobs of the workflows it names, both ways.
+
+The required checks on `main` are `markdown`, `closing keywords`,
+`power of ten` and `tests`, read from the branch rules (the command is in
 [AGENTS.md, *Change workflow*](../../AGENTS.md#change-workflow)). Everything
 else here is advisory: `build` runs on every pull request and blocks nothing,
 and `dex-core main` and `dbt newest` never run on one. Why `tests` is an aggregate carrying
@@ -194,7 +201,7 @@ none of them can stand in for another.
 | The demonstrated pin | `suite`, and `publish.yml`'s `build` | one exact version, written as a literal | the runner's | The mapping was demonstrated against this version, and every reproduction command names it |
 | The published range | `engine-ends` | its floor and its ceiling, resolved | 3.13 | A consumer's resolver at either end gets a combination that ran |
 | The interpreter floor | `python-floor` | none | 3.10 to 3.13 | `requires-python` holds for the core |
-| The unreleased head | `upstream main` | dex-core `main`, at a resolved commit | 3.13 | A breaking change upstream is seen at the next scheduled run (daily, best effort), not on bump day |
+| The unreleased head | `upstream-main` | dex-core `main`, at a resolved commit | 3.13 | A breaking change upstream is seen at the next scheduled run (daily, best effort), not on bump day |
 
 Why the exact pin and the published range disagree, and must, is in
 [AGENTS.md, *The dependency pin, and why there are two of them*](../../AGENTS.md#the-dependency-pin-and-why-there-are-two-of-them).
@@ -733,13 +740,15 @@ in [AGENTS.md, *This repository is ASCII*](../../AGENTS.md#this-repository-is-as
 
 `tests/test_design_docs.py` holds every document in this directory to its
 header, its Describes paths, the `dagster_dex` names it uses and its relative
-links, and the repository's `README.md` to its links into the tree;
+links, the repository's `README.md` to its links into the tree, and the
+tables that list a set the code holds to that set;
 [README.md, *What is checked*](README.md#what-is-checked) lists exactly
 what. Its standing red arms cover the readers it relies on:
 `test_the_symbol_check_reads_a_known_name_both_ways`,
 `test_the_link_reader_refuses_what_it_cannot_read`,
 `test_an_absolute_link_into_the_tree_that_lands_nowhere_is_refused` and the
-heading slug. The
+heading slug. The table comparisons' red arms are recorded on the pull request
+that added them, one planted defect at a time. The
 header and Describes-path checks have no planted red. None of it can tell
 whether the prose is true.
 
@@ -760,8 +769,8 @@ at `ec96fe4`, against dex-core 1.8.0: that test, alone, fails.
 The method is to show a guard failing on a planted defect before reading its
 green ([AGENTS.md, *Verification method*](../../AGENTS.md#verification-method)).
 Standing means a test that plants the defect on every run; recorded means a
-mutation measured once and written down where named; none means none is on
-record. The table covers what runs before a merge. The release path in
+mutation measured once and written down where the *Red arm* cell says; none
+means none is on record. The table covers what runs before a merge. The release path in
 `publish.yml` (the tag-signature step, the version-match gate, the provenance
 read-back, and the wheel-content step that `build` also runs) is left out,
 and its red arms are not read here. The signer check in `build` is not left
@@ -769,38 +778,38 @@ out: it needs no tag and runs on every pull request.
 
 | Guard | Red arm | Kind |
 | --- | --- | --- |
-| Engine-absent control | A planted engine import, five collection errors (2026-10-30) | recorded, here |
-| `dex.py` imports public API only | Planted private imports of both forms, through the function the test calls; both forms planted in `dex.py` (2026-10-30) | standing, and recorded, here |
+| Engine-absent control | A planted engine import, five collection errors (2026-10-30), recorded on this page | recorded |
+| `dex.py` imports public API only | Planted private imports of both forms, through the function the test calls; both forms planted in `dex.py` (2026-10-30), recorded on this page | standing and recorded |
 | `scripts/resolve_engine_range.py` | Fails closed by exit code; no test | none |
-| `engine-ends` | The 1.11.0 ceiling red | recorded, #86 |
+| `engine-ends` | The 1.11.0 ceiling red, recorded on #86 | recorded |
 | `tests` aggregate | Reads every result; no test | none |
-| `DEX_UPSTREAM_CONTRACT_REQUIRED` | The `v1.4.0` forced red | recorded, `upstream-main.yml` |
+| `DEX_UPSTREAM_CONTRACT_REQUIRED` | The `v1.4.0` forced red, recorded in `upstream-main.yml` | recorded |
 | Criterion guard, `tests/conftest.py` | Four arms in `tests/test_criterion_guard.py` | standing |
-| Upstream contract coverage guard | Fired for 1.9.0 and 1.11.0 | recorded, #64 and #86 |
-| `scripts/file_upstream_red.py` | `tests/test_file_upstream_red.py`; two forced reds | standing, and recorded |
-| `dbt newest`, and the schema-fetch arm of `upstream main` | The resolver and `FetchFailed` in `tests/test_dbt_spelling.py`; four forced reds measured on a desk (2026-12-09), their dispatches owed | standing, and recorded, #257 |
-| Parity with exmergo-dex-core's reader, in `tests/test_dex_bridge.py` | Each kept difference aligned in turn, each parser branch the cases read deleted, and the marks ignored, against 1.19.4 (2026-12-09) | recorded, #283 |
-| dex-core's write contracts | The seven mutations above, at both ends of the range | recorded, here |
+| Upstream contract coverage guard | Fired for 1.9.0 and 1.11.0, recorded on #64 and #86 | recorded |
+| `scripts/file_upstream_red.py` | `tests/test_file_upstream_red.py`; two forced reds, recorded on this page | standing and recorded |
+| `dbt newest`, and the schema-fetch arm of `upstream main` | The resolver and `FetchFailed` in `tests/test_dbt_spelling.py`; four forced reds measured on a desk (2026-12-09), recorded on #257, their dispatches owed | standing and recorded |
+| Parity with exmergo-dex-core's reader, in `tests/test_dex_bridge.py` | Each kept difference aligned in turn, each parser branch the cases read deleted, and the marks ignored, against 1.19.4 (2026-12-09), recorded on #283 | recorded |
+| dex-core's write contracts | The seven mutations above, at both ends of the range, recorded on this page | recorded |
 | Read-path driver | None found | none |
-| Write-path driver | Pre-write-tier tree and four mutations | recorded, #25; re-run here |
-| `dagster_dex.conformance`, in `tests/test_conformance.py` | The formats `dagster_dex.planted` ships, each held to the tests it fails; a corrected defect (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
-| The planted-format lists, in `tests/test_conformance.py` | A format on no list, a `Test*` class on no list, `REFUSING` out of step, a table row missing or extra (2026-12-08) | recorded, #272 |
-| The package's own lists, in `tests/test_package_lists.py` | A public name left out of each module's `__all__`, an imported name or another module's private name listed, a `dagster_dex/` constant left out of `_METADATA_KEYS` and a stray entry in it, each listed option no longer read by `project_from_context`, and an option listed with no case (2026-12-09) | recorded, #288 |
-| `--strict-markers`, in `pyproject.toml` | An unregistered marker on a test: red with the setting, green without it (2026-12-09) | recorded, #288 |
-| The shipped contract from the wheel | The same formats, read per test; each defect corrected, a wheel missing either module, a dropped test, an editable install (2026-11-09, 2026-11-14, 2026-11-16) | standing, and recorded, here |
+| Write-path driver | Pre-write-tier tree and four mutations, recorded on #25 and re-run on this page | recorded |
+| `dagster_dex.conformance`, in `tests/test_conformance.py` | The formats `dagster_dex.planted` ships, each held to the tests it fails; a corrected defect (2026-11-09, 2026-11-14, 2026-11-16), recorded on this page | standing and recorded |
+| The planted-format lists, in `tests/test_conformance.py` | A format on no list, a `Test*` class on no list, `REFUSING` out of step, a table row missing or extra (2026-12-08), recorded on #272 | recorded |
+| The package's own lists, in `tests/test_package_lists.py` | A public name left out of each module's `__all__`, an imported name or another module's private name listed, a `dagster_dex/` constant left out of `_METADATA_KEYS` and a stray entry in it, each listed option no longer read by `project_from_context`, and an option listed with no case (2026-12-09), recorded on #288 | recorded |
+| `--strict-markers`, in `pyproject.toml` | An unregistered marker on a test: red with the setting, green without it (2026-12-09), recorded on #288 | recorded |
+| The shipped contract from the wheel | The same formats, read per test; each defect corrected, a wheel missing either module, a dropped test, an editable install (2026-11-09, 2026-11-14, 2026-11-16), recorded on this page | standing and recorded |
 | `scripts/check_readme_excerpt.py` | `tests/test_readme_excerpt.py` | standing |
 | `scripts/check_readme_spellings.py` | `tests/test_readme_spellings.py` | standing |
 | `scripts/check_readme_metadata.py` | `tests/test_readme_metadata.py` | standing |
-| The whole loop's impact assertion | The `deps=` edge removed | recorded, `checks.yml` |
+| The whole loop's impact assertion | The `deps=` edge removed, recorded in `checks.yml` | recorded |
 | The other two real-Dagster example steps | None found | none |
-| The declared-key checks example | Five planted executor defects, at both ends of the range (2026-11-10) | recorded, here |
-| `tests/test_documented_commands.py` | Floor and per-fence check; the fence relabelling | positive controls, and recorded |
-| `tests/test_pin_coherence.py` | The operator alignment; new sites caught on first run | recorded, in its comments |
+| The declared-key checks example | Five planted executor defects, at both ends of the range (2026-11-10), recorded on this page | recorded |
+| `tests/test_documented_commands.py` | The fence relabelling, recorded in its docstrings; the floor and the per-fence check are positive controls on the corpus, which plant nothing | recorded |
+| `tests/test_pin_coherence.py` | The operator alignment; new sites caught on first run; both recorded in its comments | recorded |
 | `tests/test_ascii_only.py` | Planted bytes | standing |
-| `tests/test_design_docs.py` | The resolver, link reader and slug | standing, readers only |
-| Notes on the layer | `notes=` removed | recorded, `AGENTS.md`; re-run here |
+| `tests/test_design_docs.py` | The resolver, link reader and slug; a planted defect per table comparison, the *Kind* and *Tier* cells and the status vocabulary, recorded on #293 (2026-12-09); none for the header and Describes-path checks | standing and recorded |
+| Notes on the layer | `notes=` removed, recorded on this page (re-run 2026-10-30) | recorded |
 | Type check (`mypy`) | None found | none |
-| Signer check, in `publish.yml`'s `build` | A key the account does not list, an endpoint the API answers 404 to, and a listed key hidden inside quoted fields, each on its own `build` run (2026-12-09) | recorded, #286 |
+| Signer check, in `publish.yml`'s `build` | A key the account does not list, an endpoint the API answers 404 to, and a listed key hidden inside quoted fields, each on its own `build` run (2026-12-09), recorded on #286 | recorded |
 | Vendored guards: closing keywords, pr title, pull request target, third-party pins, power of ten, verification section, deploy label | Each job runs the checker's self-test before the checker | standing |
 
 The vendored guards are copies of checkers kept elsewhere and compared from

@@ -41,6 +41,19 @@ absolute because it is the package's page on PyPI: a link into
 `https://github.com/catincloud-labs/dagster-dex/blob/main/` or `tree/main/` is
 read as a path in the tree, and a link to any other site is not read. It
 refuses reference-style links, and a link into the tree written as anything
-but an inline link, rather than reading them. It does not check that the
-Reviewed commit exists, and it cannot check that the prose is true;
-re-reading against the code is what the Reviewed line records.
+but an inline link, rather than reading them.
+
+It also holds each table that lists a set the code holds to that set, both
+ways: the tier tables in the repository's `README.md` and `AGENTS.md` to the
+protocols `tier_of` tests, the write tier's table and *The contracts and their
+hooks* in `implementing-a-format.md` to the frozen dataclasses and the
+contracts the package exports, and *Step 2* in `dagster-to-dex.md` to the
+parsers. In `verification.md` it holds the jobs table to the jobs of the
+workflows it names, apart from the ones it leaves out with a reason; each job
+the axes table names to a job that exists; and each *Kind* cell of the guard
+table to the kinds its lead-in defines. A *Tier* cell begins with a tier, and
+the Status vocabulary above is the one the header check takes.
+
+It does not check that the Reviewed commit exists, and it cannot check that
+the prose is true; re-reading against the code is what the Reviewed line
+records.
