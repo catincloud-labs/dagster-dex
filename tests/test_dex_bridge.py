@@ -2507,7 +2507,7 @@ class TestTheRelationsOption:
 
     @pytest.mark.parametrize("with_directory", [False, True], ids=["artifact", "artifact+declarations"])
     def test_it_corrects_an_artifact_without_rewriting_it(self, tmp_path, with_directory):
-        """Admitted beside `artifact`, unlike `name`, `semantics` and `sources`:
+        """Admitted beside `artifact`, unlike the options in `_ARTIFACT_INAPPLICABLE`:
         the artifact wrote down what the metadata named when it was reduced,
         and this is the engine side's correction of it."""
 

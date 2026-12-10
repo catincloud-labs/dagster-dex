@@ -1051,8 +1051,8 @@ def _project_from_artifact(
     The directory has to be read, so it is the declarations. That costs nothing
     the artifact was protecting: ``artifact`` exists because reducing a live graph
     imports a code location, and hand-written YAML needs neither an
-    import nor an orchestrator. What the artifact still answers for is the graph -
-    models, name, semantics and sources.
+    import nor an orchestrator. What the artifact still answers for is the graph:
+    its models, and what each option in ``_ARTIFACT_INAPPLICABLE`` would give.
 
     A missing directory is refused here for the same reason a missing artifact
     is, and it matters more: read as "nothing is editable" it would decline the
