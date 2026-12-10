@@ -43,6 +43,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from conftest import REQUIRED_ENV
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -65,11 +66,12 @@ _FENCE = re.compile(
     r"```(?:%s)\n(.*?)```" % "|".join(sorted(_SHELL_LABELS)), re.S
 )
 
-#: A command this repository asks a reader to run. `DEX_UPSTREAM_CONTRACT_REQUIRED`
-#: is here because the one command that needs it carries it as a prefix, and a
-#: pattern anchored on `uv` alone would skip exactly the command whose whole point
-#: is that a missing variable makes it meaningless.
-_COMMAND = ("uv run", "DEX_UPSTREAM_CONTRACT_REQUIRED", "python scripts/", "npx ")
+#: A command this repository asks a reader to run. `REQUIRED_ENV`, read from
+#: `tests/conftest.py` rather than written again (#299), is here because the
+#: commands that need it carry it as a prefix, and a pattern anchored on `uv`
+#: alone would skip exactly the commands whose whole point is that a missing
+#: variable makes them meaningless.
+_COMMAND = ("uv run", REQUIRED_ENV, "python scripts/", "npx ")
 
 #: Markers standing in for content the writer did not fill in. Each one is
 #: syntactically fine where it appears, which is the problem: `python -c "..."`

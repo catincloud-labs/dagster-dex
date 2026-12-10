@@ -14,7 +14,9 @@
   `tests/test_file_upstream_red.py`, `scripts/resolve_engine_range.py`,
   `scripts/file_upstream_red.py`, `scripts/dbt_spelling.py`,
   `scripts/check_readme_excerpt.py`, `scripts/check_readme_spellings.py`,
-  `scripts/check_readme_metadata.py`,
+  `scripts/check_readme_metadata.py`, `scripts/check_readme_options.py`,
+  `tests/test_readme_options.py`, `scripts/load_registry.py`,
+  `tests/test_engine_releases.py`,
   `scripts/drive_dex_against_the_wheel.py`,
   `scripts/drive_the_write_path_against_the_wheel.py`,
   `scripts/run_the_shipped_contract_from_the_wheel.py`,
@@ -38,7 +40,9 @@
   on #293's branch, read against `main` at `eee58e2`; the pins section, the
   passages on the arming, the class B list and the interpreter list, and the
   guard table's rows for the controls #295 added written 2026-12-09 on #297's
-  branch, read against `main` at `01ec746`
+  branch, read against `main` at `01ec746`; the passages on the variable's
+  name and the guard table's rows for the controls #299 adds written
+  2026-12-10 on #300's branch, read against `main` at `5089492`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -407,7 +411,12 @@ assertions that never ran.
   The arming is held by the cases at the foot of
   `tests/test_criterion_guard.py`, which read the workflows and run nothing.
   The variable's name has one home, `REQUIRED_ENV` in `tests/conftest.py`,
-  which they and `tests/test_upstream_contract.py` import rather than write.
+  which they, `tests/test_upstream_contract.py` and
+  `tests/test_documented_commands.py` import rather than write.
+  `test_every_file_that_names_the_variable_names_it_as_conftest_does` lists
+  every tracked file that names it, `CHANGELOG.md` left out as a record, and
+  compares the list with `git ls-files` both ways, so a rename at its home is
+  red against each file still naming the old one (#299).
   `test_every_step_that_runs_the_contract_sets_the_variable` holds every
   workflow step whose pytest call collects the contract file to setting it to
   `"1"`, in an `env` block or as a prefix on the command.
@@ -779,8 +788,8 @@ added or removed does.
 - **The class B list**, compared by `tests/test_documented_commands.py`
   ([Documented commands](#documented-commands)).
 - **The name `DEX_UPSTREAM_CONTRACT_REQUIRED`**, which has one home in
-  `tests/conftest.py`, and where the workflows set it, held by
-  `tests/test_criterion_guard.py`
+  `tests/conftest.py`, where the workflows set it, and every tracked file
+  that names it, held by `tests/test_criterion_guard.py`
   ([When upstream's contract is missing, skipped or grown](#when-upstreams-contract-is-missing-skipped-or-grown)).
 - **The format name and the README's major**, in `tests/test_packaging.py`.
   `test_the_entry_point_is_registered_and_names_the_factory_module` reads the
@@ -866,22 +875,26 @@ out: it needs no tag and runs on every pull request.
 | `tests` aggregate | Reads every result; no test | none |
 | `DEX_UPSTREAM_CONTRACT_REQUIRED` | The `v1.4.0` forced red, recorded in `upstream-main.yml` | recorded |
 | The arming, in `tests/test_criterion_guard.py`: `test_the_workflows_set_the_variable_where_this_test_thinks_they_do`, `test_every_step_that_runs_the_contract_sets_the_variable`, `test_no_workflow_names_another_dex_upstream_variable` | A misspelt name, a setting to `"true"`, a setting removed, a setting moved to another step of the same workflow, and the contract file no longer ignored by a step that does not set it (2026-12-09), recorded on #295 and its dispositions | recorded |
+| The files naming the variable, in `tests/test_criterion_guard.py`: `test_every_file_that_names_the_variable_names_it_as_conftest_does` | The name renamed in `tests/conftest.py` alone, and the name written into a file the list leaves out (2026-12-10), recorded on #300 | recorded |
 | Criterion guard, `tests/conftest.py` | Four arms in `tests/test_criterion_guard.py` | standing |
 | Upstream contract coverage guard | Fired for 1.9.0 and 1.11.0, recorded on #64 and #86 | recorded |
 | `scripts/file_upstream_red.py` | `tests/test_file_upstream_red.py`; two forced reds, recorded on this page | standing and recorded |
+| `_DETAIL`'s keys, in `tests/test_file_upstream_red.py`: `test_each_name_detail_keys_is_a_test_the_contract_file_defines` | The coverage guard renamed in `tests/test_upstream_contract.py` alone (2026-12-10), recorded on #300 | recorded |
 | `dbt newest`, and the schema-fetch arm of `upstream main` | The resolver and `FetchFailed` in `tests/test_dbt_spelling.py`; four forced reds measured on a desk (2026-12-09), recorded on #257, their dispatches owed | standing and recorded |
 | Parity with exmergo-dex-core's reader, in `tests/test_dex_bridge.py` | Each kept difference aligned in turn, each parser branch the cases read deleted, and the marks ignored, against 1.19.4 (2026-12-09), recorded on #283 | recorded |
 | dex-core's write contracts | The seven mutations above, at both ends of the range, recorded on this page | recorded |
 | Read-path driver | None found | none |
 | Write-path driver | Pre-write-tier tree and four mutations, recorded on #25 and re-run on this page | recorded |
 | `dagster_dex.conformance`, in `tests/test_conformance.py` | The formats `dagster_dex.planted` ships, each held to the tests it fails; a corrected defect (2026-11-09, 2026-11-14, 2026-11-16), recorded on this page | standing and recorded |
-| The planted-format lists, in `tests/test_conformance.py` | A format on no list, a `Test*` class on no list, `REFUSING` out of step, a table row missing or extra (2026-12-08), recorded on #272 | recorded |
+| The planted-format lists, in `tests/test_conformance.py` | A format on no list, a `Test*` class on no list, `REFUSING` out of step, a table row missing or extra (2026-12-08), recorded on #272; a planted format's docstring naming a test its entry does not hold, leaving one out, naming another contract, and naming another exception (2026-12-10), recorded on #300 | recorded |
 | The package's own lists, in `tests/test_package_lists.py` | A public name left out of each module's `__all__`, an imported name or another module's private name listed, a `dagster_dex/` constant left out of `_METADATA_KEYS` and a stray entry in it, each listed option no longer read by `project_from_context`, and an option listed with no case (2026-12-09), recorded on #288 | recorded |
 | `--strict-markers`, in `pyproject.toml` | An unregistered marker on a test: red with the setting, green without it (2026-12-09), recorded on #288 | recorded |
 | The shipped contract from the wheel | The same formats, read per test; each defect corrected, a wheel missing either module, a dropped test, an editable install (2026-11-09, 2026-11-14, 2026-11-16), recorded on this page | standing and recorded |
 | `scripts/check_readme_excerpt.py` | `tests/test_readme_excerpt.py` | standing |
 | `scripts/check_readme_spellings.py` | `tests/test_readme_spellings.py` | standing |
 | `scripts/check_readme_metadata.py` | `tests/test_readme_metadata.py` | standing |
+| `scripts/check_readme_options.py` | `tests/test_readme_options.py` | standing |
+| The registry files' headers, read by `scripts/load_registry.py` and held in `tests/test_engine_releases.py` and `tests/test_dbt_spelling.py` | `tests/test_engine_releases.py` | standing |
 | The whole loop's impact assertion | The `deps=` edge removed, recorded in `checks.yml` | recorded |
 | The other two real-Dagster example steps | None found | none |
 | The declared-key checks example | Five planted executor defects, at both ends of the range (2026-11-10), recorded on this page | recorded |
@@ -891,7 +904,7 @@ out: it needs no tag and runs on every pull request.
 | The interpreters, in `tests/test_pin_coherence.py`: `test_the_classifiers_the_floor_and_the_matrix_name_one_set_of_interpreters`, `test_the_interpreters_are_written_where_this_test_thinks_they_are` | A classifier added with no matrix entry, the floor raised in one place, the matrix grown alone, one `--python` site moved, the README's floor reworded, and a minor written with its patch (2026-12-09), recorded on #295 and its dispositions | recorded |
 | The format name and the README's major, in `tests/test_packaging.py`: `test_the_entry_point_is_registered_and_names_the_factory_module`, `test_the_readme_pins_the_major_the_package_is_at` | The entry point renamed, `DagsterProject.format` changed, the version at the next major with the README behind, and the README at the next major alone (2026-12-09), recorded on #295 | recorded |
 | `tests/test_ascii_only.py` | Planted bytes | standing |
-| `tests/test_design_docs.py` | The resolver, link reader and slug; a planted defect per table comparison, the *Kind* and *Tier* cells and the status vocabulary, recorded on #293 (2026-12-09); none for the header and Describes-path checks | standing and recorded |
+| `tests/test_design_docs.py` | The resolver, link reader and slug; a planted defect per table comparison, the *Kind* and *Tier* cells and the status vocabulary, recorded on #293 (2026-12-09); the upstream column and the design `README.md`'s labels, recorded on #300 (2026-12-10); none for the header and Describes-path checks | standing and recorded |
 | Notes on the layer | `notes=` removed, recorded on this page (re-run 2026-10-30) | recorded |
 | Type check (`mypy`) | None found | none |
 | Signer check, in `publish.yml`'s `build` | A key the account does not list, an endpoint the API answers 404 to, and a listed key hidden inside quoted fields, each on its own `build` run (2026-12-09), recorded on #286 | recorded |

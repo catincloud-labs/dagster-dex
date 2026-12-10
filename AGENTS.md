@@ -115,13 +115,15 @@ partial implementation - upstream's protocol names this exact shape as what it
 was built for. Two consequences to know before changing anything here:
 
 - `edit_path`'s `model` is the **warehouse table**, not our model name. Since
-  #179 a model carries its relation where the asset's `dagster/table_name`
-  metadata or the `relations` option names one, but placement does not
-  translate through it: the table name is used as the file stem, and
-  translating would move where a write lands, which #179 did not rule. The stem
-  is matched against the declarations **without regard to case** (#141), since
-  Snowflake reports `DIM_DATE` for a `dim_date.yml`, under `.yml` and `.yaml`
-  alike. Two files the table could name, differing by case or by suffix, make
+  #179 a model carries its relation where the `relations` option names one,
+  or the asset's metadata does under a key in
+  `dagster_dex.project._TABLE_NAME_KEYS`, but placement does not translate
+  through it: the table name is used as the file stem, and translating would
+  move where a write lands, which #179 did not rule. The stem is matched
+  against the declarations **without regard to case** (#141), since Snowflake
+  reports `DIM_DATE` for a `dim_date.yml`, under each suffix
+  `dagster_dex.dex._YAML_SUFFIXES` holds alike. Two files the table could
+  name, differing by case or by suffix, make
   `SCHEMA_YML` `None` for that table: neither is evidence for one over the
   other.
 - Reconcile reads the model name out of the placed key's **stem**, so placement
@@ -1110,7 +1112,8 @@ The builds the rulings owe are sub-issues of #249, and some have not landed.
 ### What a registry is
 
 Ruled by [decision 1](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7529752072)
-and [rulings 1.1 to 1.4](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7529866516).
+[rulings 1.1 to 1.4](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7529866516)
+and [rulings 1.5 and 1.6](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7571535803).
 What the census below prints is sorted by it ([ruling 8.3](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7535743083)).
 
 - **A registry is a list, a value or a table, kept by hand, that states a fact
@@ -1125,7 +1128,11 @@ What the census below prints is sorted by it ([ruling 8.3](https://github.com/ca
   - A set of values a check requires the tree's files to use is a vocabulary
     of the tree, and a registry (1.2).
   - A name one file sets and another reads, such as an environment variable,
-    is a registry held as copies (1.3).
+    is a registry held as copies (1.3). So is a lookup keyed by a name
+    another file defines, such as `_DETAIL` in `scripts/file_upstream_red.py`,
+    keyed by a test's name (1.5).
+  - `LICENSE` and the `license` field of `pyproject.toml` are two statements
+    of one fact, a copy (1.6).
 - **What does not count, and what governs it instead:** a check's own
   recognition rules and filing conventions, by that check's calibration, or,
   where its row in *Where each guard's red arm lives*
@@ -1133,7 +1140,10 @@ What the census below prints is sorted by it ([ruling 8.3](https://github.com/ca
   dataclass defaults and enum members, by the type check, the coding standard
   and semantic versioning; test inputs, fixtures, accumulators and stand-ins,
   by *Tests merged to main*; and dated measurements, by the dated-reading
-  rule.
+  rule. A check's filing convention, such as `UPSTREAM` in
+  `scripts/file_upstream_red.py`, is one of the first (1.5). The per-file
+  `SPDX-License-Identifier` headers are not registries: each is its file's
+  own declaration, in SPDX's format (1.6).
 - **Whom the registries serve first:** end users, in this order: someone
   using the package on their own Dagster project, then someone choosing an
   engine release, then someone implementing a format. Contributors and
@@ -1143,7 +1153,8 @@ What the census below prints is sorted by it ([ruling 8.3](https://github.com/ca
 
 Ruled by [decision 2](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534151913),
 [rulings 2.4 to 2.6](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534261420)
-and [rulings 2.7 to 2.9](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534334428).
+[rulings 2.7 to 2.9](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534334428)
+and [ruling 2.10](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7571535803).
 
 - **A registry the package's own code reads stays a Python constant in
   `src/`.**
@@ -1157,7 +1168,9 @@ and [rulings 2.7 to 2.9](https://github.com/catincloud-labs/dagster-dex/issues/2
 - **No registry file ships in the wheel or the sdist.**
 - **A statement of a fact whose home is elsewhere, in prose or in a table, is
   a copy** (2.8). It takes no form of its own, and is held as *Copies* below
-  says.
+  says. Elsewhere is anywhere but the home: a docstring a reader meets apart
+  from the constant is a copy even in the file that holds it, and a comment
+  on the home's own lines is part of the home (2.10).
 
 ### How a registry reaches its readers
 
@@ -1210,7 +1223,8 @@ Ruled by [decision 6](https://github.com/catincloud-labs/dagster-dex/issues/249#
 ### Copies
 
 Ruled by [decision 7](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7534934487)
-and [rulings 7.13 to 7.16](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7535743083).
+[rulings 7.13 to 7.16](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7535743083)
+and [ruling 7.17](https://github.com/catincloud-labs/dagster-dex/issues/249#issuecomment-7571535803).
 
 - **Each registry has one home, and each other statement of it is held equal
   to the home by a test, kept independent on purpose with a comment beside it
@@ -1219,10 +1233,13 @@ and [rulings 7.13 to 7.16](https://github.com/catincloud-labs/dagster-dex/issues
   it appears,** as `EXPECTED` in `tests/test_pin_coherence.py` does, not by a
   test that writes it down again. Each pin so counted is also held to one
   version across its sites (7.13).
-- **A count written as a word in prose is removed:** the sentence is reworded
-  to name the set without its size. Other counts in prose meet *Conventions*'
-  rule against a number something else can change when their sentence is next
-  touched, with no sweep (7.16).
+- **A count written as a word in prose is reworded when a change touches its
+  sentence,** to name the set without its size, under *Conventions*' rule
+  against a number something else can change. A change that rewrites a
+  sentence for another reason rewords its count with it. Until then it does
+  not make its registry one that does neither, and no change sweeps for them
+  (7.16, 7.17). The counts rulings 7.5 and 7.16 name were reworded by their
+  own builds.
 
 ### The census
 

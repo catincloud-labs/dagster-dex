@@ -44,7 +44,9 @@ import bringing it in pins the minor that carries this entry,** since
 none is removed. Making `GRAIN_COVERAGE_FROM` private instead would have
 removed a name importable since 1.2.0, a breaking change, which waits for 2.0
 (#249's pin, item 7). No signature under `src/` changes, and the rest of
-the change to `src/dagster_dex/dex.py` is comments. One behaviour changes,
+the change to `src/dagster_dex/dex.py` is comments and docstrings, and a
+note that reads the metadata key it names from `dagster_dex.project`, its
+text unchanged (#299). One behaviour changes,
 a fix to what the parser reads, under *Fixed* below. The engine
 floor moves in this minor by the owner's ruling on #271 (comment
 7567431195), as 0.5.0's and 0.6.0's did in theirs: it moves no name and no
@@ -103,6 +105,20 @@ patch.
   `_UNPLACED`. A value exmergo-dex-core adds or renames can cost a declared
   key its pass and never grants one, and a value it drops leaves an entry
   that is stale and harmless. What the package does does not change.
+- **The README lists the config options in a table, and a check holds it
+  to the code** (`README.md`, `scripts/check_readme_options.py`, #299,
+  under #249's decision 7). The table says which options name the
+  project's source and which are admitted beside `artifact:`. The README
+  called `declarations:` the one option admitted there, while `relations:`
+  has been admitted too since #179, and now points to the table; it also
+  names both metadata keys a model's table is read from, where it named
+  the first alone. The check holds the table, each `yaml` example's format
+  and options, each option written as `` `name:` `` in prose and those keys
+  to the constants in `src/`. Docstrings in `dagster_dex.checks`, `dagster_dex.conformance`,
+  `dagster_dex.dex` and `dagster_dex.project` name the constants they
+  restated, and `dagster_dex.planted` reads dbt's test keys from
+  `dagster_dex.declarations` in place of its own copy. What the package
+  does does not change.
 
 ### Fixed
 

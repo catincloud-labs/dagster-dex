@@ -700,7 +700,8 @@ def main() -> int:  # noqa: C901 -- one drive, its legs in order against the pub
 
         # -- leg 15: the exception did not become a hole ----------------------
         #
-        # One option was admitted beside `artifact:`, not three. Without this leg
+        # `declarations:` was admitted beside `artifact:`, and the options refused
+        # there stay refused. Without this leg
         # the change is indistinguishable from having deleted the refusal, and an
         # artifact read as tier 3 with nowhere for an edit to land is the
         # original defect the split class exists to prevent.
@@ -715,6 +716,10 @@ def main() -> int:  # noqa: C901 -- one drive, its legs in order against the pub
             and not isinstance(snapshot_only, PlacingProject),
             "an artifact with no directory behind it claimed a tier it cannot honor",
         )
+        # Written here rather than read from `_ARTIFACT_INAPPLICABLE`, on purpose
+        # (#249, decision 7): the driver judges the built wheel against what
+        # this repository expects of it, not against what the wheel says of
+        # itself, so a set that lost an option there is red here.
         for option in ("semantics", "sources", "name"):
             still_refused = False
             try:
@@ -735,9 +740,9 @@ def main() -> int:  # noqa: C901 -- one drive, its legs in order against the pub
             check(
                 f"leg 15: {option!r} beside 'artifact' is still refused",
                 still_refused,
-                "it was accepted, so the one exception has become three",
+                "it was accepted, so an option refused beside an artifact is admitted",
             )
-        announce("leg 15 ok       : one exception, and it is still one")
+        announce("leg 15 ok       : the options refused beside it are still refused")
 
     return report()
 

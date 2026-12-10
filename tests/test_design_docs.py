@@ -24,10 +24,12 @@ convention and is not itself a document):
     rather than skipped.
 
 And, per table, that the tables listing a set the code holds list exactly
-that set (#249, rulings 5.5, 6.1, 7.4 and 7.9):
+that set (#249, rulings 5.5, 6.1, 7.4 and 7.9; #299):
 
   - the two tier tables, in the repository's `README.md` and `AGENTS.md`,
-    name the protocols `tier_of` tests, read from its source;
+    name the protocols `tier_of` tests, read from its source; and the
+    upstream column of `AGENTS.md`'s names methods its protocols in
+    `exmergo_dex_core.adapters.project` have, where the engine is installed;
   - the write tier's table names the frozen dataclasses in
     `dagster_dex.protocol.__all__`, the contracts table the `*Contract`
     classes in `dagster_dex.conformance.__all__`, each of whose *Tier* cells
@@ -38,7 +40,8 @@ that set (#249, rulings 5.5, 6.1, 7.4 and 7.9):
     gives a reason for; the axes table's *Job* column names job ids that
     exist;
   - the guard table's *Kind* cells hold only `_KINDS`, which its lead-in
-    defines exactly; and `docs/design/README.md` states `_STATUSES`.
+    defines exactly; and `docs/design/README.md` states `_STATUSES`, and
+    writes `_LABELS` in its example header and in the bullets under it.
 
 **What it cannot check is whether the prose is true.** A document whose named
 paths and symbols all exist can still describe them wrongly; the Reviewed line
@@ -474,6 +477,46 @@ def test_a_tier_table_names_the_protocols_tier_of_tests(name: str, heading: str,
     assert not wrong, f"{name}, {heading!r}: {wrong}"
 
 
+_OURS = 'The names in `protocol.py` are OURS, and must not be "fixed" to match'
+#: A method an upstream cell names: `Protocol.method()`, or `.method()`
+#: continuing the cell's last protocol, as in `MaintainProject.transform_layer()`
+#: + `.semantic_layer()`.
+_UPSTREAM_METHOD = re.compile(r"(\w+)?\.(\w+)\(\)")
+
+
+def _upstream_methods() -> list[tuple[str, str]]:
+    """Each (protocol, method) the upstream column of `AGENTS.md`'s table names."""
+
+    named: list[tuple[str, str]] = []
+    for row in _table(REPO / "AGENTS.md", _OURS, "here"):
+        (cell,) = [value for header, value in row.items() if header.startswith("upstream")]
+        protocol_name = ""
+        for span in _TICKED.findall(cell):
+            found = _UPSTREAM_METHOD.fullmatch(span)
+            assert found, f"an upstream cell names {span!r}, which is not `Protocol.method()` or `.method()`"
+            protocol_name = found.group(1) or protocol_name
+            assert protocol_name, f"{span!r} continues no protocol"
+            named.append((protocol_name, found.group(2)))
+    assert named, "the upstream column names no method"
+    return named
+
+
+def test_the_upstream_column_names_methods_upstreams_protocols_have():
+    """The column is another tool's vocabulary, compared with that tool where it
+    is installed (#249, decision 5; #299): each method a cell names exists on
+    the protocol it names, in `exmergo_dex_core.adapters.project`. One way, since
+    a method upstream adds makes no row wrong. It skips where the engine is
+    absent and runs in every step that installs it and runs `tests`."""
+
+    upstream = pytest.importorskip("exmergo_dex_core.adapters.project")
+    wrong = [
+        f"{protocol_name}.{method}()"
+        for protocol_name, method in _upstream_methods()
+        if not hasattr(getattr(upstream, protocol_name, None), method)
+    ]
+    assert not wrong, f"AGENTS.md names upstream methods the installed engine does not define: {wrong}"
+
+
 def test_the_write_tiers_table_names_the_frozen_dataclasses():
     held = set()
     for name in protocol.__all__:
@@ -603,3 +646,18 @@ def test_the_design_readme_states_the_statuses_the_header_check_takes():
     assert len(statement) == 1, "docs/design/README.md: expected one statement of the Status vocabulary"
     stated = set(_TICKED.findall(statement[0]))
     assert stated == _STATUSES, f"docs/design/README.md states {sorted(stated)}; the check takes {sorted(_STATUSES)}"
+
+
+def test_the_design_readme_writes_the_labels_the_header_check_takes():
+    """The example header and the bullets under it in `docs/design/README.md`
+    each write the labels `_LABELS` holds, in its order (#299), held as the
+    statuses are by the test above (#249, ruling 7.4)."""
+
+    text = (DESIGN / "README.md").read_text(encoding="utf-8")
+    section = text.partition("\n## The header\n")[2].partition("\n## ")[0]
+    fence = _FENCE.search(section)
+    assert fence, "docs/design/README.md: *The header* holds no example"
+    example = re.findall(r"^- \*\*(\w+):\*\*", fence.group(0), re.M)
+    bullets = re.findall(r"^- \*\*(\w+)\*\* ", _FENCE.sub("", section), re.M)
+    assert example == _LABELS, f"the example writes {example}; the check takes {_LABELS}"
+    assert bullets == _LABELS, f"the bullets write {bullets}; the check takes {_LABELS}"

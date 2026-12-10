@@ -52,7 +52,11 @@ parsers. In `verification.md` it holds the jobs table to the jobs of the
 workflows it names, apart from the ones it leaves out with a reason; each job
 the axes table names to a job that exists; and each *Kind* cell of the guard
 table to the kinds its lead-in defines. A *Tier* cell begins with a tier, and
-the Status vocabulary above is the one the header check takes.
+the Status vocabulary above is the one the header check takes, as the labels
+in the example and the bullets above are the ones it requires. Where the
+engine is installed, each method the upstream column of `AGENTS.md`'s
+protocol-names table names is one the protocol it names defines in
+`exmergo_dex_core.adapters.project`.
 
 It does not check that the Reviewed commit exists, and it cannot check that
 the prose is true; re-reading against the code is what the Reviewed line

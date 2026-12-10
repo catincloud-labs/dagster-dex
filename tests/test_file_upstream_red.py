@@ -7,6 +7,9 @@ output is the input, and `gh` is a callable handed in. What is proved:
 
 - the de-duplication key carries the news when the test id hides it, and only
   then (the coverage guard's contract name; a parametrised id already does);
+- each name `_DETAIL` is keyed by is a test `tests/test_upstream_contract.py`
+  defines, read with `ast` since that file imports the engine, and the cases
+  here read the guard's name from `_DETAIL` (#249, ruling 1.5);
 - a run whose reds are all open files nothing, and one new key files once;
 - the fail-closed arm: a red step with no junit, or a junit with no red in it,
   is filed rather than swallowed;
@@ -26,6 +29,7 @@ output is the input, and `gh` is a callable handed in. What is proved:
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 import sys
@@ -54,7 +58,29 @@ filer = _load("file_upstream_red")
 titles = _load("check_pr_title")
 dbt_spelling = _load("dbt_spelling")
 
-GUARD = "test_every_contract_upstream_ships_is_mixed_in_or_explicitly_declined"
+#: The coverage guard's name, read from `_DETAIL` rather than written again, so
+#: a rename there reaches every case below (#249, ruling 1.5).
+(GUARD,) = filer._DETAIL
+
+
+def test_each_name_detail_keys_is_a_test_the_contract_file_defines():
+    """`_DETAIL` is keyed by a name `tests/test_upstream_contract.py` sets (#249,
+    ruling 1.5). A rename there leaves `_DETAIL.get` returning `None`, and a red
+    is keyed by its test id alone, which absorbs a second new contract into the
+    issue already open. That file imports the engine, so it is read with `ast`
+    here, and this runs where the engine is absent."""
+
+    source = (REPO_ROOT / "tests" / "test_upstream_contract.py").read_text(encoding="utf-8")
+    defined = {
+        node.name
+        for node in ast.parse(source).body
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
+    }
+    assert defined, "no test function read out of tests/test_upstream_contract.py"
+    missing = sorted(set(filer._DETAIL) - defined)
+    assert not missing, f"_DETAIL keys tests the contract file does not define: {missing}"
+
+
 SHA_A = "2be745c6f2e5a4b743b11fe14048c7601be669f2"
 SHA_B = "0123456789abcdef0123456789abcdef01234567"
 

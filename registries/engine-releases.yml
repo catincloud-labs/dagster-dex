@@ -13,9 +13,11 @@
 # files that state or act on its fact, which is where it was gathered from.
 #
 # Read by `tests/test_engine_releases.py`, through `scripts/load_registry.py`,
-# which refuses a key written twice. That test checks this file's shape, and
-# holds it equal to every `*_FROM` constant and to each conditional entry of
-# `_DECLINED` in `tests/test_upstream_contract.py` (#249, ruling 7.8). It reads
+# which refuses a key written twice. That test checks this file's shape;
+# holds the values this header states for `kind` equal to the set `kind`
+# takes (#299); and holds the file equal to every `*_FROM` constant and to
+# each conditional entry of `_DECLINED` in `tests/test_upstream_contract.py`
+# (#249, ruling 7.8). It reads
 # those files as text and imports none of them, so it runs in the step with
 # no engine installed.
 #
@@ -27,7 +29,7 @@
 # demonstrates apart are separate entries. An engine behaviour the tree only
 # describes, and acts on nowhere, has no entry.
 #
-# `kind` says what `release` means:
+# The values `kind` takes, each saying what `release` means:
 #
 #   changed   the release that introduced the behaviour. Releases do not
 #             change, so the fact may be written down.

@@ -564,6 +564,8 @@ def _unplaced_notes(declarations: ProjectDeclarations) -> list[str]:
     that is, pointing the other way.
     """
 
+    from .project import _TABLE_NAME_KEYS  # noqa: PLC0415 - deferred on purpose
+
     unplaced = sorted(m.name for m in declarations.models if not m.relation)
     if not unplaced:
         return []
@@ -571,7 +573,7 @@ def _unplaced_notes(declarations: ProjectDeclarations) -> list[str]:
         f"{len(unplaced)} built model(s) name no warehouse relation, so they are "
         f"absent from model_relations and maintain verify judges neither their "
         f"relation nor their declared keys: {', '.join(unplaced)}. Name the table "
-        f"in the asset's dagster/table_name metadata, or under the 'relations' "
+        f"in the asset's {_TABLE_NAME_KEYS[0]} metadata, or under the 'relations' "
         f"project option"
     ]
 
@@ -889,7 +891,7 @@ class EditableDexProject(DexProject):
 
 
 def _load_yaml_dir(repo_root: str | None, option: str, value: object) -> dict[str, str]:
-    """Read ``*.yml`` / ``*.yaml`` out of a directory into ``{key: text}``.
+    """Read the files ``_YAML_SUFFIXES`` names out of a directory into ``{key: text}``.
 
     Missing directory is an error rather than an empty mapping. A declaration
     directory that silently reads as empty produces a project with no declared
@@ -1049,8 +1051,8 @@ def _project_from_artifact(
     The directory has to be read, so it is the declarations. That costs nothing
     the artifact was protecting: ``artifact`` exists because reducing a live graph
     imports a code location, and hand-written YAML needs neither an
-    import nor an orchestrator. What the artifact still answers for is the graph -
-    models, name, semantics and sources.
+    import nor an orchestrator. What the artifact still answers for is the graph:
+    its models, and what each option in ``_ARTIFACT_INAPPLICABLE`` would give.
 
     A missing directory is refused here for the same reason a missing artifact
     is, and it matters more: read as "nothing is editable" it would decline the
@@ -1205,10 +1207,10 @@ def project_from_context(context: Any) -> DexProject:
     silently preferring one would make a host read a project the operator did
     not ask for and could not see they had not asked for.
 
-    **``semantics:``, ``sources:`` and ``name:`` are refused alongside
-    ``artifact``.** An artifact carries all three, so one of them beside it
-    modifies nothing while reading as though the files on disk were live. That is
-    the ordinary shape of a config quietly a day out of date.
+    **The options in ``_ARTIFACT_INAPPLICABLE`` are refused alongside
+    ``artifact``.** An artifact carries what each of them gives, so one of them
+    beside it modifies nothing while reading as though the files on disk were
+    live. That is the ordinary shape of a config quietly a day out of date.
 
     **``declarations:`` is admitted, and it supersedes what the artifact
     carries.** It is the one directory an edit can land in, so it is the one that
@@ -1216,7 +1218,8 @@ def project_from_context(context: Any) -> DexProject:
     transport reaches the write tier at all. The supersession is disclosed
     through :meth:`DexProject.notes`. See :func:`_project_from_artifact`.
 
-    **``relations:`` corrects a model's table, beside either source** (#179)::
+    **``relations:`` corrects a model's table** (#179), on the graph path as
+    here, and beside ``artifact`` while ``_ARTIFACT_INAPPLICABLE`` leaves it out::
 
         project:
           format: dagster
@@ -1225,8 +1228,9 @@ def project_from_context(context: Any) -> DexProject:
             relations:
               fact_orders: analytics.orders_v2
 
-    Each model's relation is read first from its asset's ``dagster/table_name``
-    metadata, and an entry here wins for that model. A model with neither is
+    Each model's relation is read first from its asset's metadata, under the
+    keys ``dagster_dex.project._TABLE_NAME_KEYS`` names, and an entry here wins
+    for that model. A model with neither is
     named in a note on ``definitions()``. An entry naming a model the project
     does not build is refused, like an unknown option and for the same reason.
 

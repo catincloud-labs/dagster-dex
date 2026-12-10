@@ -410,9 +410,9 @@ def _table_name(metadata: Mapping[str, Any]) -> str | None:
     equal against real Dagster, case by case, which is what makes copying the
     rule safer than it looks.
 
-    Three steps. ``dagster/table_name`` wins whenever the key is present, even
-    holding nothing; the older ``dagster/relation_identifier`` is read only
-    when it is absent. A metadata value object is unwrapped when what it holds
+    Three steps. The first key in ``_TABLE_NAME_KEYS`` that is present wins,
+    even holding nothing; a later key is read only when every earlier one is
+    absent. A metadata value object is unwrapped when what it holds
     is text, and anything that is not text in the end - a number, a null - is
     no table. Text is lowercased, and an empty string is no table either.
 

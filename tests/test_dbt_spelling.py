@@ -9,8 +9,10 @@ of the published files both are compared with. This file, for #255:
 - **checks the file's shape** with plain assertions: the fields each entry
   carries, their types, no field this file does not know, and a fixed set of
   values for each field that classifies (#249, rulings 4.1 and 6.3). The sets
-  and the fields live here, and nowhere else. The file is read through
-  `scripts/load_registry.py`, which refuses a key written twice (ruling 4.2);
+  and the fields live here. The file's header states some of the sets too, as
+  copies, and each it states is held to its set here (#299). The file is read
+  through `scripts/load_registry.py`, which reads the header as well and
+  refuses a key written twice (ruling 4.2);
 - **holds each kept spelling to the parser, at each place it is listed**
   (#250, ruling 5.1): a base document holding the spelling there is read
   twice, as written and with the spelling renamed there alone, and the two
@@ -197,6 +199,18 @@ def _planted(change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
 def test_the_shape_check_refuses_a_planted_defect(change, expected):
     errors = shape_errors(_planted(change))
     assert any(expected in error for error in errors), errors
+
+
+def test_the_header_states_exactly_the_values_each_set_it_names_takes():
+    """Each set the header states is a copy of its set in `CLASSIFYING`, held
+    as ruling 7.9 holds the guard table's lead-in (#299). A header need not
+    state every set. The reader and its refusals are calibrated in
+    `tests/test_engine_releases.py`, which runs where there is no network."""
+
+    text = PATH.read_text(encoding="utf-8")
+    stated = {f"{section}.{field}": values for (section, field), values in CLASSIFYING.items()}
+    assert loader.stated_values(text), "the header states no set, so the comparison held nothing"
+    assert loader.stated_errors(text, stated) == []
 
 
 def test_the_loader_refuses_a_key_written_twice():
