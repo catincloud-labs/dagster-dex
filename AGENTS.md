@@ -115,13 +115,15 @@ partial implementation - upstream's protocol names this exact shape as what it
 was built for. Two consequences to know before changing anything here:
 
 - `edit_path`'s `model` is the **warehouse table**, not our model name. Since
-  #179 a model carries its relation where the asset's metadata, under a key
-  `dagster_dex.project._TABLE_NAME_KEYS` names, or the `relations` option names
-  one, but placement does not translate through it: the table name is used as
-  the file stem, and translating would move where a write lands, which #179
-  did not rule. The stem is matched against the declarations **without regard
-  to case** (#141), since Snowflake reports `DIM_DATE` for a `dim_date.yml`,
-  under each suffix `dagster_dex.dex._YAML_SUFFIXES` holds alike. Two files the table could name, differing by case or by suffix, make
+  #179 a model carries its relation where the `relations` option names one,
+  or the asset's metadata does under a key in
+  `dagster_dex.project._TABLE_NAME_KEYS`, but placement does not translate
+  through it: the table name is used as the file stem, and translating would
+  move where a write lands, which #179 did not rule. The stem is matched
+  against the declarations **without regard to case** (#141), since Snowflake
+  reports `DIM_DATE` for a `dim_date.yml`, under each suffix
+  `dagster_dex.dex._YAML_SUFFIXES` holds alike. Two files the table could
+  name, differing by case or by suffix, make
   `SCHEMA_YML` `None` for that table: neither is evidence for one over the
   other.
 - Reconcile reads the model name out of the placed key's **stem**, so placement

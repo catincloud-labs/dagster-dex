@@ -204,7 +204,8 @@ and [README, *The seam, in three tiers*](../../README.md#the-seam-in-three-tiers
 - **Placement.** `dagster_dex.dex.EditableDexProject.edit_path` answers
   `SCHEMA_YML` and returns `None` for every other kind. Its `model` argument
   is the warehouse table, matched against the stems of the declaration files
-  in the view without regard to case, under `.yml` or `.yaml`. One match is
+  in the view without regard to case, under each suffix
+  `dagster_dex.dex._YAML_SUFFIXES` holds. One match is
   that file; two or more are `None`; none is `<directory>/<table>.yml` as the
   table spells it. Reconcile reads the model from the placed file's stem, so a
   file holding more than one model's declarations is warned about and not
@@ -286,9 +287,10 @@ flowchart LR
   docstring).
 - **What the reader checks.** `loads` requires `schema_version` to equal
   `dagster_dex.artifact.SCHEMA_VERSION`, and refuses anything it cannot read.
-  `project_from_context` refuses an artifact path with no file, and `semantics:`,
-  `sources:` and `name:` beside one. It admits `relations:`, which corrects
-  the relations the artifact carries without writing it again.
+  `project_from_context` refuses an artifact path with no file, and each
+  option `dagster_dex.dex._ARTIFACT_INAPPLICABLE` holds beside one. An
+  option it leaves out, such as `relations:`, is admitted: `relations:`
+  corrects the relations the artifact carries without writing it again.
 - **Which tier.** An artifact alone builds `DagsterProject`. A `declarations:`
   directory beside it builds the editable pair, and the directory's
   declarations replace the artifact's, disclosed in
@@ -348,8 +350,8 @@ docstring says.
 - **Which asset a spec attaches to** is matched on the asset key's last
   segment, the one step 1 keeps as the model name; the module docstring says
   what happens to a key that matches no asset, or several.
-- **The claim id** is `dagster_dex.checks.claim_id`, `sha256` over the key's kind, model and columns. What it reads, and what it
-  leaves out, are in the module docstring and in `claim_id`'s own.
+- **The claim id** is `dagster_dex.checks.claim_id`, `sha256` over the key's
+  kind, model and columns. What it reads, and what it leaves out, are in the module docstring and in `claim_id`'s own.
 - **Each spec's metadata** holds its claim id, model and columns, under
   `dagster_dex.checks.CLAIM_ID`, `dagster_dex.checks.MODEL` and
   `dagster_dex.checks.COLUMNS`. The check is named `declared_key__` followed

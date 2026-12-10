@@ -13,12 +13,12 @@ file:
   one case per clause its docstring states, each planted in the code it
   compares against or in a copy of the README: an option with no row, a row
   for no option, a row written twice, a source or an admitted cell the code
-  does not give, an example's format or option, a `name:` span, and the
-  table-name keys;
+  does not give, an example's format or option in the README and in the
+  factory's docstring, a `name:` span, and the table-name keys;
 - shows it refuse a README it cannot read, rather than pass having checked
   nothing: a missing or doubled marker, a table whose header or rows it cannot
-  read, no `yaml` example, an example it cannot read, and a missing
-  table-name sentence.
+  read, no config example in the README or in the docstring, an example it
+  cannot read, and a missing or doubled table-name sentence.
 """
 
 from __future__ import annotations
@@ -84,6 +84,16 @@ def test_the_readme_matches_the_code(capsys: pytest.CaptureFixture[str]):
             "the README names the table-name keys",
         ),
         (CODE, README.replace(_NAME_ROW, "| name | no | no | the project's name |"), "a row this check cannot read"),
+        (
+            dataclasses.replace(CODE, docstring=CODE.docstring.replace("    relations:\n", "    relation:\n")),
+            README,
+            "project_from_context's docstring: example 3 sets 'relation', which is not an option",
+        ),
+        (
+            dataclasses.replace(CODE, docstring=CODE.docstring.replace("format: dagster", "format: dagster_planted", 1)),
+            README,
+            "project_from_context's docstring: example 1 names the format",
+        ),
     ],
     ids=[
         "an option with no row",
@@ -96,6 +106,8 @@ def test_the_readme_matches_the_code(capsys: pytest.CaptureFixture[str]):
         "a name span",
         "the table-name keys",
         "an unread row",
+        "a docstring example's option",
+        "a docstring example's format",
     ],
 )
 def test_a_readme_out_of_step_with_the_code_is_refused(code, readme: str, problem: str):
@@ -116,22 +128,30 @@ _HEADER = _line("| Option |")
             "\n".join(line for line in README.splitlines() if not line.startswith("| `")),
             "has no option row",
         ),
-        (README.replace("```yaml", "```yml"), "no `yaml` example"),
+        (README.replace("```yaml", "```text"), "the README holds no config example"),
         (README.replace("project:\n  format: dagster", "project: [\n  format: dagster", 1), "does not parse"),
         (README.replace("project:\n  format: dagster", "projects:\n  format: dagster", 1), "is not a `project:`"),
         (README.replace("the first of these keys present", "the first key present"), "found 0"),
+        (README + "\nRead from the first of these keys present: `a`, then `b`.\n", "found 2"),
     ],
     ids=[
         "no marker",
         "two markers",
         "a header it cannot read",
         "no option row",
-        "no yaml example",
+        "no example in the README",
         "an example that does not parse",
         "an example of another shape",
         "no table-name sentence",
+        "two table-name sentences",
     ],
 )
 def test_a_readme_the_check_cannot_read_is_refused(readme: str, cause: str):
     with pytest.raises(guard.CannotCheck, match=cause):
         guard.problems(readme, CODE)
+
+
+def test_a_docstring_with_no_example_is_refused():
+    code = dataclasses.replace(CODE, docstring=CODE.docstring.replace("::", ":"))
+    with pytest.raises(guard.CannotCheck, match="project_from_context's docstring holds no config example"):
+        guard.problems(README, code)

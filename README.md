@@ -141,8 +141,8 @@ project:
 
 A model with no table from either place is reported in a note, so a run that
 could not judge it does not read as a clean one, and a name under `relations:`
-that matches no built model is an error. Where the table under *The
-options* admits `relations:` beside `artifact:`, it corrects what the
+that matches no built model is an error. Beside `artifact:`, which the
+table under *The options* says admits it, `relations:` corrects what the
 artifact carries without writing it again.
 
 ### Which of dbt's spellings the declaration files are read in

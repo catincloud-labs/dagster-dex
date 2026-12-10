@@ -35,8 +35,8 @@ id it would be absorbed. Any other red is keyed as below.
 **What the issue is keyed on, and why the test id alone is not enough.** The
 coverage guard in `tests/test_upstream_contract.py`, the test `_DETAIL` below
 is keyed by, is ONE test id that goes red on every new upstream contract: it
-fired for 1.9.0's `SemanticCatalogContract` (#64) and for 1.11.0's `SemanticCatalogSourceContract`
-(#86). Against a moving `main` it goes red the day a contract is added and stays
+fired for 1.9.0's `SemanticCatalogContract` (#64) and for 1.11.0's
+`SemanticCatalogSourceContract` (#86). Against a moving `main` it goes red the day a contract is added and stays
 red until the contract is declined by name here. De-duplicated on the test id, a
 second new contract arriving while the first's issue is open would be absorbed
 into it silently - the news would be the parameter, and the key would not carry

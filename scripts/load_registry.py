@@ -19,7 +19,9 @@ one line per value. The set's home is the test that reads the file (ruling
 6.3), so a header that states it is a copy, and the test holds each stated
 set equal to its home (rulings 7.9 and 6.3). A definition line outside a
 marked block is refused, so a marker deleted or misspelt cannot leave a
-stated set unread.
+stated set unread; and inside a block that holds a value, every line up to
+the bare `#` that ends it is a value or its meaning, or is refused, so a
+value written out of form cannot either.
 """
 
 from __future__ import annotations
@@ -72,8 +74,10 @@ def load(path: Path) -> Any:
 MARKER = re.compile(r"# The values `([a-z_]+(?:\.[a-z_]+)?)` takes\b[^:]*:")
 #: A value's line: three spaces, the value, then its meaning after two or more.
 _VALUE = re.compile(r"#   ([a-z_]+)(?:\s{2,}\S.*)?")
-#: A line continuing a value's meaning, indented past the value.
-_CONTINUED = re.compile(r"#\s{4,}\S.*")
+#: A line continuing a value's meaning, indented six or more spaces, past
+#: where a value starts, so a value indented by one or two too many is refused
+#: rather than read as meaning. One indented as far as a meaning is not seen.
+_CONTINUED = re.compile(r"#\s{6,}\S.*")
 
 
 class UnreadHeader(ValueError):
@@ -93,8 +97,9 @@ def header(text: str) -> list[str]:
 
 def stated_values(text: str) -> dict[str, list[str]]:
     """Each field whose values the header of `text` states, with those values
-    in the order written. A value line in no marked block, a marker with no
-    value under it, or a field marked twice is refused with `UnreadHeader`."""
+    in the order written. A value line in no marked block, a line in a block
+    that is neither a value nor its meaning, a marker with no value under it,
+    or a field marked twice is refused with `UnreadHeader`."""
 
     stated: dict[str, list[str]] = {}
     field: str | None = None
@@ -113,7 +118,11 @@ def stated_values(text: str) -> dict[str, list[str]]:
             raise UnreadHeader(f"line {number}: {line!r} states a value under no marker")
         elif line == "#" and field is not None and not stated[field]:
             continue
-        elif not (_CONTINUED.fullmatch(line) and field is not None and stated[field]):
+        elif field is not None and stated[field] and _CONTINUED.fullmatch(line):
+            continue
+        elif field is not None and stated[field] and line != "#":
+            raise UnreadHeader(f"line {number}: {line!r} is in a marked block and is neither a value nor its meaning")
+        else:
             field = None
     empty = sorted(name for name, values in stated.items() if not values)
     if empty:

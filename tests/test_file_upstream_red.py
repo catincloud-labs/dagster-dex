@@ -79,6 +79,8 @@ def test_each_name_detail_keys_is_a_test_the_contract_file_defines():
     assert defined, "no test function read out of tests/test_upstream_contract.py"
     missing = sorted(set(filer._DETAIL) - defined)
     assert not missing, f"_DETAIL keys tests the contract file does not define: {missing}"
+
+
 SHA_A = "2be745c6f2e5a4b743b11fe14048c7601be669f2"
 SHA_B = "0123456789abcdef0123456789abcdef01234567"
 

@@ -113,8 +113,8 @@ patch.
   has been admitted too since #179, and now points to the table; it also
   names both metadata keys a model's table is read from, where it named
   the first alone. The check holds the table, each `yaml` example's format
-  and options, each option named in prose and those keys to the constants
-  in `src/`. Docstrings in `dagster_dex.checks`, `dagster_dex.conformance`,
+  and options, each option written as `` `name:` `` in prose and those keys
+  to the constants in `src/`. Docstrings in `dagster_dex.checks`, `dagster_dex.conformance`,
   `dagster_dex.dex` and `dagster_dex.project` name the constants they
   restated, and `dagster_dex.planted` reads dbt's test keys from
   `dagster_dex.declarations` in place of its own copy. What the package

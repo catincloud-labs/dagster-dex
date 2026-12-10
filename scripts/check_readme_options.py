@@ -20,8 +20,10 @@ to the code by this check, in the shape of `scripts/check_readme_metadata.py`
   source (`_SOURCE_OPTIONS`) and whether it is admitted beside `artifact:`,
   which an option is when it is neither a source option nor in
   `_ARTIFACT_INAPPLICABLE`, and which the `artifact:` row answers with `-`;
-- **each `yaml` example**: its `project.format` is `DagsterProject.format`,
-  and each key directly under its `project.options` is a known option;
+- **each `yaml` or `yml` example**, and each literal block opening with
+  `project:` in the docstring of `project_from_context`, which `help()`
+  prints: its `project.format` is `DagsterProject.format`, and each key
+  directly under its `project.options` is a known option;
 - **each single-backtick span of the form `name:`** names a known option, or
   is listed in `NOT_OPTIONS` with its reason;
 - **the table-name keys**: the one sentence naming the keys a model's relation
@@ -33,16 +35,19 @@ without its colon; and the docstrings in `src/`, which name the constants.
 
 A guard that found nothing to hold would pass, which reads the same as a
 README that agrees with the code, so a missing or doubled marker, a table
-with no option row, a row it cannot read, no `yaml` example, an example it
-cannot read, and a missing or doubled table-name sentence are each a refusal
+with no option row, a row it cannot read, no config example in the README
+or in the docstring, an example it cannot read, and a missing or doubled
+table-name sentence are each a refusal
 rather than a quiet pass.
 """
 
 from __future__ import annotations
 
 import argparse
+import inspect
 import re
 import sys
+import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -72,6 +77,9 @@ _NAME_SPAN = re.compile(r"(?<!`)`([A-Za-z_]\w*):`(?!`)")
 _KEYS_SENTENCE = re.compile(r"the\s+first\s+of\s+these\s+keys\s+present:\s+(.+?)\.(?:\s|$)", re.S)
 
 _SPAN = re.compile(r"`([^`]+)`")
+#: The fence labels a config example may carry. Both are read, so an example
+#: labelled `yml` is held rather than skipped.
+_YAML_LABELS = ("yaml", "yml")
 _FENCE = re.compile(r"^```(\w*)\n(.*?)^```[ \t]*$", re.M | re.S)
 _HEADING = re.compile(r"#{1,6}(\s|$)")
 _SEPARATOR_ROW = re.compile(r"\|[\s:|-]*-[\s:|-]*\|?\s*$")
@@ -90,6 +98,7 @@ class Code:
     inapplicable: frozenset[str]
     format: str
     table_keys: tuple[str, ...]
+    docstring: str
 
     @classmethod
     def read(cls) -> Code:
@@ -106,6 +115,7 @@ class Code:
             inapplicable=frozenset(dex._ARTIFACT_INAPPLICABLE),
             format=project.DagsterProject.format,
             table_keys=tuple(project._TABLE_NAME_KEYS),
+            docstring=dex.project_from_context.__doc__ or "",
         )
 
     def row(self, option: str) -> tuple[str, str]:
@@ -163,29 +173,53 @@ def table_problems(readme: str, code: Code) -> list[str]:
     return found
 
 
-def example_problems(readme: str, code: Code) -> list[str]:
-    """Every way a `yaml` example differs from the code."""
-    examples = [body for label, body in _FENCE.findall(readme) if label == "yaml"]
+def _examples_problems(where: str, examples: list[str], code: Code) -> list[str]:
+    """Every way the config examples in ``where`` differ from the code."""
     if not examples:
-        raise CannotCheck("the README holds no `yaml` example, so there is nothing to hold")
+        raise CannotCheck("%s holds no config example, so there is nothing to hold" % where)
     found: list[str] = []
     for number, body in enumerate(examples, start=1):
         try:
             data = yaml.safe_load(body)
         except yaml.YAMLError as exc:
-            raise CannotCheck("yaml example %d does not parse: %s" % (number, exc)) from exc
+            raise CannotCheck("%s: example %d does not parse: %s" % (where, number, exc)) from exc
         config = data.get("project") if isinstance(data, dict) else None
         options = config.get("options") if isinstance(config, dict) else None
         if not isinstance(config, dict) or not isinstance(options, dict):
-            raise CannotCheck("yaml example %d is not a `project:` with `format:` and `options:`" % number)
+            raise CannotCheck("%s: example %d is not a `project:` with `format:` and `options:`" % (where, number))
         if config.get("format") != code.format:
-            found.append("yaml example %d names the format %r, not %r" % (number, config.get("format"), code.format))
+            found.append("%s: example %d names the format %r, not %r" % (where, number, config.get("format"), code.format))
         found += [
-            "yaml example %d sets %r, which is not an option" % (number, key)
+            "%s: example %d sets %r, which is not an option" % (where, number, key)
             for key in options
             if key not in code.known
         ]
     return found
+
+
+def example_problems(readme: str, code: Code) -> list[str]:
+    """Every way a `yaml` or `yml` example in the README differs from the code."""
+    examples = [body for label, body in _FENCE.findall(readme) if label in _YAML_LABELS]
+    return _examples_problems("the README", examples, code)
+
+
+def docstring_examples(docstring: str) -> list[str]:
+    """Each literal block of ``docstring`` that opens with `project:`, dedented."""
+    lines = inspect.cleandoc(docstring).splitlines()
+    blocks: list[str] = []
+    for start, line in enumerate(lines):
+        if not line.rstrip().endswith("::"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        block: list[str] = []
+        for following in lines[start + 1:]:
+            if following.strip() and len(following) - len(following.lstrip()) <= indent:
+                break
+            block.append(following)
+        text = textwrap.dedent("\n".join(block)).strip("\n")
+        if text.startswith("project:"):
+            blocks.append(text + "\n")
+    return blocks
 
 
 def span_problems(readme: str, code: Code) -> list[str]:
@@ -212,10 +246,12 @@ def keys_problems(readme: str, code: Code) -> list[str]:
 
 
 def problems(readme: str, code: Code) -> list[str]:
-    """Every way the README's statements of the options differ from ``code``."""
+    """Every way the README's statements of the options, and the factory's
+    docstring examples, differ from ``code``."""
     return (
         table_problems(readme, code)
         + example_problems(readme, code)
+        + _examples_problems("project_from_context's docstring", docstring_examples(code.docstring), code)
         + span_problems(readme, code)
         + keys_problems(readme, code)
     )

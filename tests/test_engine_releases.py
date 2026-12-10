@@ -167,10 +167,12 @@ _MARKED = "# The values `kind` takes, each saying what `release` means:"
         (lambda t: t.replace(_MARKED, _MARKED.replace("`kind`", "`sort`")), "`sort`, which takes no fixed set"),
         (lambda t: t.replace(_MARKED, _MARKED + "\n#\n#   changed\n#\n" + _MARKED), "marked a second time"),
         (lambda t: t.replace(_MARKED, "# The values `upstream` takes:\n#\n" + _MARKED), "states no value under it"),
+        (lambda t: t.replace("#   read_at   the release", "#   read_on the release"), "neither a value nor its meaning"),
     ],
     ids=[
         "a value outside the set", "a value of the set left out", "a value under no marker",
         "a field with no set", "a field marked twice", "a marker with no value",
+        "a value out of form",
     ],
 )
 def test_the_header_comparison_is_red_on_a_planted_defect(plant, expected):
