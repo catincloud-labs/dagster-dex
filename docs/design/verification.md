@@ -9,7 +9,7 @@
   `tests/test_criterion_guard.py`, `tests/test_documented_commands.py`,
   `tests/test_pin_coherence.py`, `tests/test_ascii_only.py`,
   `tests/test_readme_excerpt.py`, `tests/test_readme_spellings.py`,
-  `tests/test_readme_metadata.py`,
+  `tests/test_readme_metadata.py`, `tests/test_packaging.py`,
   `tests/test_design_docs.py`, `tests/test_package_lists.py`,
   `tests/test_file_upstream_red.py`, `scripts/resolve_engine_range.py`,
   `scripts/file_upstream_red.py`, `scripts/dbt_spelling.py`,
@@ -35,7 +35,10 @@
   the package's own lists written 2026-12-09 on #288's branch, read against
   `main` at `5224544`; the jobs, axes and guard tables and the sections that
   name the required checks and the design documents' check written 2026-12-09
-  on #293's branch, read against `main` at `eee58e2`
+  on #293's branch, read against `main` at `eee58e2`; the pins section, the
+  passages on the arming, the class B list and the interpreter list, and the
+  guard table's rows for the controls #295 added written 2026-12-09 on #297's
+  branch, read against `main` at `01ec746`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -276,6 +279,10 @@ claimed. The floor is set by the core rather than by the `[dex]` extra, which
 cannot install on 3.10; the reason is in
 [AGENTS.md, *The Python floor*](../../AGENTS.md#the-python-floor).
 
+The list is held to the classifiers and to the floor of `requires-python`, and
+every place an interpreter is written is counted, as
+[Pins held together](#pins-held-together) says.
+
 ### The unreleased head: red-only, and it files
 
 `.github/workflows/upstream-main.yml` runs daily and on dispatch, never on a
@@ -396,6 +403,21 @@ assertions that never ran.
   dex-core's conformance module from a skip into a collection error. Every CI
   step that runs `tests/test_upstream_contract.py` sets it. On record: the
   `v1.4.0` forced red above is this arm firing.
+
+  The arming is held by the cases at the foot of
+  `tests/test_criterion_guard.py`, which read the workflows and run nothing.
+  The variable's name has one home, `REQUIRED_ENV` in `tests/conftest.py`,
+  which they and `tests/test_upstream_contract.py` import rather than write.
+  `test_every_step_that_runs_the_contract_sets_the_variable` holds every
+  workflow step whose pytest call collects the contract file to setting it to
+  `"1"`, in an `env` block or as a prefix on the command.
+  `test_the_workflows_set_the_variable_where_this_test_thinks_they_do` counts
+  the settings in each workflow's `env` blocks, per file and both ways,
+  against `SET_IN_WORKFLOWS`, and refuses one to anything but `"1"`, which the
+  guard reads as unset. `test_no_workflow_names_another_dex_upstream_variable`
+  refuses a second `DEX_UPSTREAM_` name in a workflow, which is how a
+  misspelling looks. A setting written as a prefix in place of an `env` block
+  reddens the count: a known false red, recorded in #295's dispositions.
 - **Skipped.** `tests/conftest.py` fails the run when a test marked
   `criterion` (an assertion dex-core's suite makes about this format) is
   skipped while that variable is set, and when a marked file collects nothing.
@@ -704,28 +726,87 @@ reader saw the exit code CI produces.
 - **Its scope list fails open**, so it is checked per fence: a command in a
   fence with a label outside the shell list is refused. Recorded in its
   docstring as measured by relabelling one fence.
+- **The class B list.** `test_the_class_b_list_documented_is_the_one_ci_runs`
+  compares the quoted list after `--class-b` in `AGENTS.md`'s documented
+  command with the one the `power of ten` job's step passes, read from
+  `checks.yml`'s steps with `yaml`: exactly one list on each side, compared
+  sorted. The checks above see each named file exist, never the two lists
+  differ.
 - **Red arms.** The floor and the per-fence check are positive controls on the
   corpus. The elision, newline, path and `--no-project` checks have no planted
-  red in the tree.
+  red in the tree. The class B comparison's is recorded on #295: a vendored
+  copy dropped from the job's list.
 
 ### Pins held together
 
-`tests/test_pin_coherence.py` scans every tracked file for an
-`exmergo-dex-core` pin and asserts a relation rather than equality: every exact
-pin names one version, and every compatible-release pin shares that version's
-minor without floating ahead of it. Aligning the two fails, and so does letting
-them drift. Its `EXPECTED` map counts sites per file and per operator, so a
-deleted pin cannot be masked by one added elsewhere and an operator moved in
-place is seen. It holds no version literal, so a bump never edits it.
+A value written in more than one tracked file is held together by a test,
+which compares its statements or, for a value that moves, counts where it is
+written (#249, ruling 7.13). Most of them are in `tests/test_pin_coherence.py`,
+which reads every tracked file through `git ls-files`. It writes no version
+and no interpreter, so neither a bump nor a new interpreter edits it; a site
+added or removed does.
 
-What it does not see, by design: the matrix expression in `engine-ends` and
-the git URL in `upstream-main.yml`. Neither is a pin, which is why a grep for
-version literals sees only the demonstrated-pin axis.
+- **The engine pin, by a relation rather than equality.** Every exact
+  `exmergo-dex-core` pin names one version
+  (`test_every_exact_pin_names_one_version`), every compatible-release pin
+  shares that version's minor without floating ahead of it
+  (`test_the_published_range_tracks_the_tested_version_without_being_aligned_to_it`),
+  and `pyproject.toml` holds the range and `checks.yml` the exact pin
+  (`test_the_published_extra_is_a_range_and_the_tested_pin_is_exact`).
+  Aligning the two fails, and so does letting them drift.
+- **The tool pins, the spellings `_TOOLS` names**, each a package and an
+  operator. `test_every_tool_pin_names_one_version`, one case per spelling,
+  holds each to one version across its sites, since a count sees a site added
+  or removed and never one whose version moved. The match ignores case, reads
+  an extra, and never reads `dagster-dex` as `dagster`.
+- **Where the pins are written.** `EXPECTED` counts every engine and tool pin
+  per file and per package and operator, and
+  `test_the_pin_sites_are_where_this_test_thinks_they_are` holds the tree to it
+  both ways. So a deleted pin cannot be masked by one added elsewhere, a pin in
+  a file with no entry is refused, and an operator moved in place is seen.
+  `test_every_expected_file_exists_and_still_carries_pins` refuses an entry
+  whose file is gone.
+- **The interpreters, a set rather than one version.**
+  `test_the_classifiers_the_floor_and_the_matrix_name_one_set_of_interpreters`
+  compares the `Programming Language :: Python :: 3.x` classifiers with the
+  `python-floor` matrix as sets, the matrix read from `checks.yml` with
+  `yaml`, and the floor of `requires-python` with the oldest of them.
+  `test_the_interpreters_are_written_where_this_test_thinks_they_are` counts
+  every Python minor written in a tracked file, per file and per minor and
+  both ways, against `EXPECTED_INTERPRETERS`. The count is a superset read by
+  pattern, and this page is in it: a sentence here that adds or drops a minor
+  moves that count in the same change.
+- **The class B list**, compared by `tests/test_documented_commands.py`
+  ([Documented commands](#documented-commands)).
+- **The name `DEX_UPSTREAM_CONTRACT_REQUIRED`**, which has one home in
+  `tests/conftest.py`, and where the workflows set it, held by
+  `tests/test_criterion_guard.py`
+  ([When upstream's contract is missing, skipped or grown](#when-upstreams-contract-is-missing-skipped-or-grown)).
+- **The format name and the README's major**, in `tests/test_packaging.py`.
+  `test_the_entry_point_is_registered_and_names_the_factory_module` reads the
+  entry point's name from `DagsterProject.format` rather than writing it, so
+  renaming either alone goes red.
+  `test_the_readme_pins_the_major_the_package_is_at` compares the major of each
+  `dagster-dex~=` pin in `README.md` with the installed distribution's.
+  `CHANGELOG.md` carries one too, as a record of its release, and is not read.
 
-Red arm: none standing in the tree. Its comments record two: an earlier version
-that counted sites without operators passed a mutation aligning
-`pyproject.toml` to `==`, and new pin sites turned it red on the first run
-after they were added.
+What it does not see, by design: `CHANGELOG.md` in the interpreter count
+(`_NOT_STATEMENTS`), whose entries stay true of their release after the floor
+moves; a spelling `_TOOLS` does not name, such as a tool pin under another
+operator, which reads green (shown in #295's dispositions), and the spellings
+`_TOOLS`' comment gives one home each; and the matrix expression in
+`engine-ends` and the git URL in `upstream-main.yml`. Neither of those last is
+a pin, which is why a grep for version literals sees only the demonstrated-pin
+axis.
+
+Red arms: none standing in the tree. The file's comments record two from
+before #295: an earlier version that counted sites without operators passed a
+mutation aligning `pyproject.toml` to `==`, and new pin sites turned it red on
+the first run after they were added. #295's body, *Tests merged to main*,
+records one plant per clause of every case it added or widened, against
+`544a3a9` (`pull/295/head`), each with the cases that went red, and its
+dispositions those for the cases its cold review added, against `895c3bd`
+(`pull/295/head`); the guard table names them.
 
 ### ASCII
 
@@ -784,6 +865,7 @@ out: it needs no tag and runs on every pull request.
 | `engine-ends` | The 1.11.0 ceiling red, recorded on #86 | recorded |
 | `tests` aggregate | Reads every result; no test | none |
 | `DEX_UPSTREAM_CONTRACT_REQUIRED` | The `v1.4.0` forced red, recorded in `upstream-main.yml` | recorded |
+| The arming, in `tests/test_criterion_guard.py`: `test_the_workflows_set_the_variable_where_this_test_thinks_they_do`, `test_every_step_that_runs_the_contract_sets_the_variable`, `test_no_workflow_names_another_dex_upstream_variable` | A misspelt name, a setting to `"true"`, a setting removed, a setting moved to another step of the same workflow, and the contract file no longer ignored by a step that does not set it (2026-12-09), recorded on #295 and its dispositions | recorded |
 | Criterion guard, `tests/conftest.py` | Four arms in `tests/test_criterion_guard.py` | standing |
 | Upstream contract coverage guard | Fired for 1.9.0 and 1.11.0, recorded on #64 and #86 | recorded |
 | `scripts/file_upstream_red.py` | `tests/test_file_upstream_red.py`; two forced reds, recorded on this page | standing and recorded |
@@ -803,8 +885,11 @@ out: it needs no tag and runs on every pull request.
 | The whole loop's impact assertion | The `deps=` edge removed, recorded in `checks.yml` | recorded |
 | The other two real-Dagster example steps | None found | none |
 | The declared-key checks example | Five planted executor defects, at both ends of the range (2026-11-10), recorded on this page | recorded |
-| `tests/test_documented_commands.py` | The fence relabelling, recorded in its docstrings; the floor and the per-fence check are positive controls on the corpus, which plant nothing | recorded |
-| `tests/test_pin_coherence.py` | The operator alignment; new sites caught on first run; both recorded in its comments | recorded |
+| `tests/test_documented_commands.py` | The fence relabelling, recorded in its docstrings; the floor and the per-fence check are positive controls on the corpus, which plant nothing; for `test_the_class_b_list_documented_is_the_one_ci_runs`, a vendored copy dropped from the job's list (2026-12-09), recorded on #295 | recorded |
+| `tests/test_pin_coherence.py`: the engine pin, and where pins are written (`test_the_pin_sites_are_where_this_test_thinks_they_are`) | The operator alignment and new sites caught on first run, both recorded in its comments; a tool pin deleted, one added in a file with no entry, and an engine pin added to a file whose entry holds none (2026-12-09), recorded on #295 | recorded |
+| The tool pins, in `tests/test_pin_coherence.py`: `test_every_tool_pin_names_one_version` | One site of each spelling moved, and one written with an extra (2026-12-09), recorded on #295 and its dispositions | recorded |
+| The interpreters, in `tests/test_pin_coherence.py`: `test_the_classifiers_the_floor_and_the_matrix_name_one_set_of_interpreters`, `test_the_interpreters_are_written_where_this_test_thinks_they_are` | A classifier added with no matrix entry, the floor raised in one place, the matrix grown alone, one `--python` site moved, the README's floor reworded, and a minor written with its patch (2026-12-09), recorded on #295 and its dispositions | recorded |
+| The format name and the README's major, in `tests/test_packaging.py`: `test_the_entry_point_is_registered_and_names_the_factory_module`, `test_the_readme_pins_the_major_the_package_is_at` | The entry point renamed, `DagsterProject.format` changed, the version at the next major with the README behind, and the README at the next major alone (2026-12-09), recorded on #295 | recorded |
 | `tests/test_ascii_only.py` | Planted bytes | standing |
 | `tests/test_design_docs.py` | The resolver, link reader and slug; a planted defect per table comparison, the *Kind* and *Tier* cells and the status vocabulary, recorded on #293 (2026-12-09); none for the header and Describes-path checks | standing and recorded |
 | Notes on the layer | `notes=` removed, recorded on this page (re-run 2026-10-30) | recorded |
