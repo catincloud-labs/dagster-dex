@@ -2942,8 +2942,9 @@ class TestTheOrphanArmHasAFloor:
 #: The release the marks below were read at: the newest the `[dex]` extra's
 #: range admitted on 2026-12-09, as `scripts/resolve_engine_range.py` printed it. A
 #: newer release needs no move, since the check runs there too. It moves in the
-#: change that applies a ruling on a red here.
-PARITY_FROM = (1, 19, 4)
+#: change that applies a ruling on a red here, as #294's moved it from 1.19.4,
+#: whose reader joins a package `ref()` to the package.
+PARITY_FROM = (1, 19, 5)
 
 #: The rulings that keep a difference, each as its case cites it.
 RULED_131_A = (
@@ -2959,7 +2960,6 @@ RULED_131_D = (
     "the union here, kept and documented (comment 6320114414)"
 )
 RULED_3_4 = "#250, ruling 3.4: a versioned ref() is kept, documented (comment 7532146150)"
-RULED_3_5 = "#250, ruling 3.5: a package ref() reads no join here (comment 7532146150)"
 RULED_5_6 = "#250, ruling 5.6: not_null is kept, documented (comment 7532648506)"
 RULED_251_1 = (
     "#251's ruling, item 1: a one-argument ref() of a versioned model is kept, "
@@ -3143,7 +3143,8 @@ PARITY_CASES = [
       - unique_combination_of_columns:
           combination_of_columns: [a, b]
 """, _Kept(RULED_131_D, ours=(_key("a", "b"),))),
-    # The ref() forms, rulings 3.4 and 3.5, each spelling dbt documents.
+    # The ref() forms dbt documents: a version, each spelling, kept by ruling
+    # 3.4, and a package, read alike since #294's ruling (comment 7569567988).
     _case("ref_versioned_v", """
     columns:
       - name: d
@@ -3170,7 +3171,7 @@ PARITY_CASES = [
               arguments:
                 to: ref('my_package', 'customers')
                 field: id
-""", _Kept(RULED_3_5, theirs=(_join("d", "my_package", "id"),))),
+"""),
     # A one-argument ref() of a model declared with versions:, #251's ruling.
     # The reader reads the label of its latest_version; this package reads
     # the model's name.

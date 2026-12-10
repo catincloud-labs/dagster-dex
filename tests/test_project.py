@@ -950,30 +950,54 @@ class TestARelationshipToASource:
         assert declarations.notes == ()
 
 
+class TestARelationshipToAModelInAPackage:
+    """#294, under #250's ruling 3.1: a `relationships` test whose `to:` is
+    `ref('my_package', 'dim_date')` read as no join, with a note naming the
+    form (ruling 3.5, while exmergo/dex was asked). dbt reads it as a join to
+    `dim_date`, the package being a namespace, and exmergo-dex-core's
+    schema-YAML reader reads it so from 1.19.5, which carries the change
+    asked for in exmergo/dex#1789. The owner ruled it aligned here (#294,
+    comment 7569567988), so it reads the join to the model with no note.
+
+    A parser that reads no join from it goes red here, and so does one that
+    reads a join to `my_package`. `ref('dim_date')` is the control, in
+    `TestARelationshipToABareName`.
+    """
+
+    def test_a_package_ref_reads_the_join_to_its_model(self):
+        declarations = a_project(
+            declaration_sources={
+                "f": a_relationship_to("\"ref('my_package', 'dim_date')\"", "arguments")
+            }
+        ).declarations()
+        assert declarations.declared_joins == (DATE_JOIN,)
+        assert declarations.notes == ()
+
+
 #: The note a relationship to a model version gets, whole.
 A_VERSION = (
     "fact_orders.date declares a relationship to a model version, `ref()` with "
     "`v=` or `version=`, which this package does not read; ignored"
 )
-#: The note a relationship to a model in another package or project gets, whole.
-A_PACKAGE = (
-    "fact_orders.date declares a relationship to a model in another package or "
-    "project, `ref()` with two names, a form this package does not read; ignored"
-)
 
 
 class TestARelationshipToARefFormNotRead:
-    """#251, under #250's rulings 2.8, 3.4 and 3.5: a `relationships` test
-    whose `to:` is `ref()` with a package or a version read as no join, with
-    the note that it names no resolvable model and column, although it names
-    one in a form this package does not read. It still reads no join, and the
-    note names the form.
+    """#251, under #250's rulings 2.8 and 3.4: a `relationships` test whose
+    `to:` is `ref()` with a version read as no join, with the note that it
+    names no resolvable model and column, although it names one in a form
+    this package does not read. It still reads no join, and the note names
+    the form.
 
-    **The versioned arms hold a difference kept on purpose** (ruling 3.4):
+    **The arms hold a difference kept on purpose** (ruling 3.4):
     exmergo-dex-core's schema-YAML reader reads `ref('dim_date', v=2)` as a
-    join to `dim_date.v2` (read at exmergo/dex `v1.19.4`), and this reads
-    none. A change that reads a join from it goes red here. dbt spells the
-    version `v=` and `version=`, so each has an arm.
+    join to `dim_date.v2` (read at exmergo/dex `v1.19.4`, and in the 1.19.5
+    wheel on 2026-12-09), and this reads none. A change that reads a join
+    from it goes red here. dbt spells the version `v=` and `version=`, so
+    each has an arm. **A package's name before the model's does not change
+    that** (#294): since a package `ref()` reads a join to its model
+    (`TestARelationshipToAModelInAPackage`), a parser reading the package
+    form too loosely would read a join from a versioned one, and the
+    package arm goes red on it.
 
     The targets this does not touch keep what they read: a one-argument
     `ref()` and a `source()` read their joins with no note
@@ -982,19 +1006,19 @@ class TestARelationshipToARefFormNotRead:
     """
 
     @pytest.mark.parametrize(
-        ("target", "note"),
+        "target",
         [
-            pytest.param("ref('my_package', 'dim_date')", A_PACKAGE, id="package"),
-            pytest.param("ref('dim_date', v=2)", A_VERSION, id="version-v"),
-            pytest.param("ref('dim_date', version=2)", A_VERSION, id="version-version"),
+            pytest.param("ref('dim_date', v=2)", id="version-v"),
+            pytest.param("ref('dim_date', version=2)", id="version-version"),
+            pytest.param("ref('my_package', 'dim_date', v=2)", id="package-version"),
         ],
     )
-    def test_the_form_reads_no_join_and_its_note_names_it(self, target, note):
+    def test_the_form_reads_no_join_and_its_note_names_it(self, target):
         declarations = a_project(
             declaration_sources={"f": a_relationship_to(f'"{target}"', "arguments")}
         ).declarations()
         assert declarations.declared_joins == ()
-        assert declarations.notes == (note,)
+        assert declarations.notes == (A_VERSION,)
 
 
 #: dbt's newer semantic-layer spelling, as #250's reading for decision 2
