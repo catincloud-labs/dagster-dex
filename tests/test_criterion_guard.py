@@ -21,6 +21,13 @@ that it does, in a temporary directory, as a subprocess.
   a typo in the marker name disarms every arm above while all of them stay
   green, because they supply their own marker.
 
+**A second control sits beside the four: the arming.** The guard fires only
+where the workflows set the variable, so the cases at the foot of this file
+count where they set it, hold every step that runs the contract file to
+setting it, and refuse a second `DEX_UPSTREAM_` name in a workflow, which is
+how a misspelling would look (#249, rulings 1.3 and 7.6). They read workflow
+files and run nothing.
+
 **The real `conftest.py` is copied in, never re-implemented.** A test that
 asserts against its own copy of the logic proves the copy works and says nothing
 about the file CI loads. That is the same principle the vendored-guard
@@ -33,12 +40,15 @@ throwaway directory, so it belongs in the control step with everything else.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
+from conftest import REQUIRED_ENV
 
 HERE = Path(__file__).resolve().parent
 CONFTEST = HERE / "conftest.py"
@@ -211,3 +221,128 @@ if sys.version_info < (3, 11):  # pragma: no cover - exercised only at the floor
     test_the_marker_is_registered = pytest.mark.skip(  # noqa: F811
         reason="tomllib needs 3.11; the marker registration is checked on newer runners"
     )(test_the_marker_is_registered)
+
+
+#: Where the workflows set the variable, per file (#249, rulings 1.3 and 7.6).
+#: A step that runs the contract or the suite without it reads a missing
+#: contract as a skip, and a skipped criterion as a pass, while the step stays
+#: green, so a setting dropped or misspelt disarms this guard where nothing
+#: else would see it. Two in `checks.yml`, one in `publish.yml`, and one in
+#: `upstream main`. Which steps must carry it is the next case's, not this map's.
+SET_IN_WORKFLOWS: dict[str, int] = {
+    ".github/workflows/checks.yml": 2,
+    ".github/workflows/publish.yml": 1,
+    ".github/workflows/upstream-main.yml": 1,
+}
+
+WORKFLOWS = HERE.parent / ".github" / "workflows"
+
+
+def _workflow_files() -> list[Path]:
+    return sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")])
+
+
+def _env_values(document: dict, name: str) -> list[object]:
+    """The value of every setting of ``name`` in a workflow's `env` blocks:
+    the workflow's own, each job's and each step's."""
+
+    blocks = [document.get("env") or {}]
+    for job in (document.get("jobs") or {}).values():
+        blocks.append(job.get("env") or {})
+        blocks.extend(step.get("env") or {} for step in job.get("steps") or [])
+    return [block[name] for block in blocks if name in block]
+
+
+def test_the_workflows_set_the_variable_where_this_test_thinks_they_do():
+    """Per file, both ways, and each setting to the one value the guard reads.
+
+    The name is read from `conftest.py`, the guard's own, never written here.
+    A setting to anything but `"1"` leaves the guard as unarmed as no setting.
+    """
+
+    found: dict[str, int] = {}
+    wrong: list[str] = []
+    for path in _workflow_files():
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        values = _env_values(document, REQUIRED_ENV)
+        if values:
+            found[path.relative_to(HERE.parent).as_posix()] = len(values)
+        wrong.extend(f"{path.name}: {v!r}" for v in values if v != "1")
+
+    assert found == SET_IN_WORKFLOWS, (
+        f"the workflows set {REQUIRED_ENV} in different places.\n"
+        f"  expected: {SET_IN_WORKFLOWS}\n  actual:   {found}\n"
+        "A step that runs the upstream contract without it passes over a "
+        "missing contract and a skipped criterion. Update the map in the same "
+        "change that adds or removes a setting, and say why."
+    )
+    assert not wrong, f"{REQUIRED_ENV} is set to something other than \"1\": {wrong}"
+
+
+CONTRACT = "tests/test_upstream_contract.py"
+
+
+def _runs_the_contract(run: str) -> bool:
+    """Whether a `run:` script's pytest call collects the contract file: by
+    naming it, or by naming `tests` without `--ignore`-ing it."""
+
+    flat = " ".join(run.replace("\\\n", " ").split())
+    for call in re.findall(r"-m pytest ([^|;&]*)", flat):
+        args = call.split()
+        if CONTRACT in args or ("tests" in args and f"--ignore={CONTRACT}" not in args):
+            return True
+    return False
+
+
+def test_every_step_that_runs_the_contract_sets_the_variable():
+    """The count above is per file, so a setting moved to another step of the
+    same workflow keeps it green while the contract step runs unarmed (the
+    cold review of #295, finding 1). This holds the placement: every step whose
+    pytest call collects the contract file sets the variable to `"1"`, in its
+    own `env`, its job's or its workflow's, or as a prefix on the command.
+    """
+
+    steps: list[str] = []
+    unarmed: list[str] = []
+    for path in _workflow_files():
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        outer = document.get("env") or {}
+        for job_name, job in (document.get("jobs") or {}).items():
+            for step in job.get("steps") or []:
+                run = step.get("run") or ""
+                if not _runs_the_contract(run):
+                    continue
+                label = f"{path.name} {job_name}: {step.get('name')}"
+                steps.append(label)
+                env = {**outer, **(job.get("env") or {}), **(step.get("env") or {})}
+                if env.get(REQUIRED_ENV) != "1" and f"{REQUIRED_ENV}=1" not in run:
+                    unarmed.append(label)
+
+    assert steps, "no workflow step runs the upstream contract file, which CI must"
+    assert not unarmed, (
+        f"these steps run {CONTRACT} without {REQUIRED_ENV}=1, so a missing "
+        "contract skips and a skipped criterion passes:\n  " + "\n  ".join(unarmed)
+    )
+
+
+def test_no_workflow_names_another_dex_upstream_variable():
+    """A misspelling is a second name, and it is refused (#249, ruling 7.6).
+
+    `DEX_UPSTREAM_CONTRACT_REQUIRE` in a workflow sets a variable nothing
+    reads, so the guard stays unarmed and the step stays green. The prefix is
+    this package's own, so any other name under it in a workflow is one.
+    """
+
+    workflows = _workflow_files()
+    others = sorted(
+        f"{path.name}: {match}"
+        for path in workflows
+        for match in set(re.findall(r"DEX_UPSTREAM_\w*", path.read_text(encoding="utf-8")))
+        if match != REQUIRED_ENV
+    )
+
+    assert workflows, f"no workflow found under {WORKFLOWS}"
+    assert not others, (
+        f"a workflow names a DEX_UPSTREAM_ variable other than {REQUIRED_ENV}, "
+        "which nothing reads:\n  " + "\n  ".join(others)
+    )

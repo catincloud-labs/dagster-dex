@@ -42,6 +42,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -229,6 +230,49 @@ def test_every_script_a_documented_command_names_exists(name: str, command: str)
                 f"{name} documents a command running {candidate!r}, which does "
                 f"not exist:\n  {command}"
             )
+
+
+#: The quoted list after `--class-b`, the files the coding standard reads at
+#: class B.
+_CLASS_B = re.compile(r'--class-b\s+"([^"]*)"')
+
+
+def test_the_class_b_list_documented_is_the_one_ci_runs():
+    """`AGENTS.md`'s class B list is `checks.yml`'s (#249, ruling 7.3).
+
+    The checks above hold the documented command well formed and each file it
+    names real; neither sees the list differ from the one the `power of ten`
+    job passes, so a vendored copy added to the job and not to the document
+    would leave a reader running a narrower check than CI's. Each side is read
+    where it lives: the document's command as a reader copies it, the job's
+    from the workflow's own steps.
+    """
+
+    documented = [
+        match
+        for name, command in _commands()
+        if name == "AGENTS.md"
+        for match in _CLASS_B.findall(command)
+    ]
+    workflow = yaml.safe_load(
+        (REPO_ROOT / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8")
+    )
+    run = [
+        match
+        for job in workflow["jobs"].values()
+        for step in job.get("steps", [])
+        for match in _CLASS_B.findall(step.get("run", ""))
+    ]
+
+    assert len(documented) == 1, f"AGENTS.md documents {len(documented)} class B lists"
+    assert len(run) == 1, f"checks.yml passes {len(run)} class B lists"
+    in_document, in_ci = sorted(documented[0].split()), sorted(run[0].split())
+    assert in_document and in_document == in_ci, (
+        "the class B list in AGENTS.md and the one checks.yml runs differ:\n"
+        f"  only in AGENTS.md:  {sorted(set(in_document) - set(in_ci))}\n"
+        f"  only in checks.yml: {sorted(set(in_ci) - set(in_document))}\n"
+        "Move both in the same change."
+    )
 
 
 @pytest.mark.parametrize("name, command", _commands(), ids=lambda v: v[:40])

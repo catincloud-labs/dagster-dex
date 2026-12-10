@@ -41,6 +41,11 @@ import tempfile
 
 import pytest
 
+# The variable's name is the criterion guard's, read from where the guard
+# defines it rather than written again here (#249, ruling 7.6), so the hard
+# import below and the guard's zero-skip rule always arm on one name.
+from conftest import REQUIRED_ENV
+
 from dagster_dex import DagsterProject, ProjectModel
 from dagster_dex.conformance import (
     a_composite_key_declaration,
@@ -49,7 +54,7 @@ from dagster_dex.conformance import (
     malformed_yaml,
 )
 
-if os.environ.get("DEX_UPSTREAM_CONTRACT_REQUIRED") == "1":
+if os.environ.get(REQUIRED_ENV) == "1":
     import exmergo_dex_core.adapters.conformance as conformance
 else:
     pytest.importorskip("exmergo_dex_core", reason="the [dex] extra is not installed")
@@ -57,8 +62,8 @@ else:
         "exmergo_dex_core.adapters.conformance",
         reason=(
             "this dex-core predates the project conformance contract "
-            "(exmergo/dex#192, released in v1.5.2); set "
-            "DEX_UPSTREAM_CONTRACT_REQUIRED=1 to make this a failure instead"
+            f"(exmergo/dex#192, released in v1.5.2); set {REQUIRED_ENV}=1 "
+            "to make this a failure instead"
         ),
     )
 

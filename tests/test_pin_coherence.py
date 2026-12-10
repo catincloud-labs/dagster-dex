@@ -42,22 +42,52 @@ quietly contributing nothing.
 
 Engine-free and offline: it reads tracked files through `git ls-files`, so it
 runs in the control step with everything else.
+
+**The tool pins and the interpreters are held here too** (#249, rulings 7.2,
+7.10 and 7.13). `sqlglot==`, `pytest==`, `dagster>=` and `pyyaml>=` are each
+written in more than one file and move by hand or by a bot, so `EXPECTED`
+counts their sites beside the engine's, and each is held to one version across
+its sites, as the engine's exact pin is. The interpreters are a set rather than
+one version: the classifiers, the floor of `requires-python` and the
+`python-floor` matrix are compared, and every place a Python 3.1x minor is
+written is counted per file. No version literal is written here for either: a
+pin's version is read off its sites, and an interpreter is written only as the
+number of its minor, a key of the count.
 """
 
 from __future__ import annotations
 
+import functools
 import re
 import subprocess
 from collections import Counter
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 #: Both operators, captured separately, because the whole point is that they are
 #: allowed to differ and are not allowed to differ arbitrarily.
 _PIN = re.compile(r"exmergo-dex-core(?:\[[^\]]*\])?\s*(==|~=)\s*([0-9][^\s\"',\]`]*)")
+
+#: The tool pins counted beside the engine's, each a package and an operator
+#: (#249, rulings 7.10 and 7.13). A spelling outside this set is not counted:
+#: `pytest>=` in the `[test]` extra and `pyyaml==` in a vendored requirements
+#: file each have one home, and so has `mypy==`, whose two other mentions are
+#: comments recording a past measurement (ruling 7.13).
+_TOOLS = ("sqlglot==", "pytest==", "dagster>=", "pyyaml>=")
+
+#: A package name and an operator, matched without regard to case, since a
+#: resolver reads `PyYAML>=` and `pyyaml>=` alike, and with or without an extra,
+#: as `_PIN` reads the engine's. Not preceded by a word character, a dot or a
+#: hyphen, so `dagster-dex` is never `dagster`.
+_TOOL_PIN = re.compile(
+    r"(?<![\w.-])(sqlglot|pytest|dagster|pyyaml)(?:\[[^\]]*\])?\s*(==|>=)\s*"
+    r"([0-9]+(?:\.[0-9A-Za-z]+)*)",
+    re.IGNORECASE,
+)
 
 #: Per-file counts, deliberately not a global total. A global count lets a pin
 #: deleted from the workflow be masked by one added to a document, which is the
@@ -73,23 +103,44 @@ _PIN = re.compile(r"exmergo-dex-core(?:\[[^\]]*\])?\s*(==|~=)\s*([0-9][^\s\"',\]
 #: sites, checked that both operators appeared SOMEWHERE, and passed that
 #: mutation, because two of the three compatible-release strings are prose and
 #: prose kept the operator alive after the guarantee had gone.
+#:
+#: Each key is a package and its operator, so the engine's two operators stay
+#: two keys. The comments beside each file are about its engine sites; the tool
+#: pins (`_TOOLS`) are counted in the same entry, mostly in the same commands,
+#: so a command added or removed moves every count it carries at once.
 EXPECTED: dict[str, dict[str, int]] = {
-    ".github/dependabot.yml": {"~=": 1},
+    ".github/dependabot.yml": {"exmergo-dex-core~=": 1, "pyyaml>=": 1},
     # Three as of the whole-loop example: the suite step, the upstream-contract
     # step, and the step that runs `examples/walk_the_whole_loop.py`. That last
     # one installs the orchestrator, the engine and DuckDB together, which no
     # other `suite` step does, so it carries its own engine pin rather than
     # inheriting one. (`engine-ends`' declared-key checks step installs all
     # three too, with the engine as a matrix expression, which is not a pin.)
-    ".github/workflows/checks.yml": {"==": 3},
+    ".github/workflows/checks.yml": {
+        "exmergo-dex-core==": 3,
+        "sqlglot==": 6,
+        "pytest==": 5,
+        "dagster>=": 4,
+    },
     # One: the dbt checks against dbt's newest (#257) run at the tested pin,
     # so a red there is dbt's and never the engine's.
-    ".github/workflows/dbt-newest.yml": {"==": 1},
+    ".github/workflows/dbt-newest.yml": {
+        "exmergo-dex-core==": 1,
+        "sqlglot==": 1,
+        "pytest==": 1,
+    },
     # Three: the suite step, and the two end-to-end steps that drive dex through
     # the built wheel - one for the read path, one for the write path. Each was
     # added after this guard existed and caught on its first run, which is the
     # per-file map earning its keep twice.
-    ".github/workflows/publish.yml": {"==": 3},
+    ".github/workflows/publish.yml": {
+        "exmergo-dex-core==": 3,
+        "sqlglot==": 3,
+        "pytest==": 3,
+    },
+    # None of the engine: `upstream main` installs dex-core from a git URL,
+    # which is not a pin. Its tool pins are the suite's.
+    ".github/workflows/upstream-main.yml": {"sqlglot==": 1, "pytest==": 1},
     # Six commands plus the "Tested" line in the two-pins section. That line
     # named the version without naming the package until the 1.6.5 bump, which
     # put the one sentence stating the tested version outside this scan. The
@@ -98,7 +149,13 @@ EXPECTED: dict[str, dict[str, int]] = {
     # five pins in copies of these commands until it linked here instead. The
     # sixth, `dbt newest`'s reproduction (#257), runs the dbt checks against
     # dbt's newest at the tested pin.
-    "AGENTS.md": {"==": 7, "~=": 1},
+    "AGENTS.md": {
+        "exmergo-dex-core==": 7,
+        "exmergo-dex-core~=": 1,
+        "sqlglot==": 8,
+        "pytest==": 5,
+        "dagster>=": 4,
+    },
     # Four `==` and one `~=`: three runnable commands, plus the two-pins
     # paragraph, which named both versions without naming the package until
     # 2026-08-15 and so stated the tested version from outside this scan. It
@@ -107,14 +164,27 @@ EXPECTED: dict[str, dict[str, int]] = {
     # restated in prose; it is in scope so the minor-alignment arm reads it.
     # The third command is the whole loop's, on the README's first screen
     # (#109), placed above the output it quotes so a reader can re-run it.
-    "README.md": {"==": 4, "~=": 1},
+    "README.md": {
+        "exmergo-dex-core==": 4,
+        "exmergo-dex-core~=": 1,
+        "sqlglot==": 3,
+        "pytest==": 3,
+        "dagster>=": 1,
+    },
     # One: the whole loop's command, in the design document's last section, as
     # the README gives it. A reader running it there is running the README's.
-    "docs/design/dagster-to-dex.md": {"==": 1},
+    "docs/design/dagster-to-dex.md": {
+        "exmergo-dex-core==": 1,
+        "sqlglot==": 2,
+        "dagster>=": 2,
+    },
+    # None of the engine: the guide's command runs the second format's test
+    # file, which needs pytest and no engine.
+    "docs/design/implementing-a-format.md": {"pytest==": 1},
     # The published guarantee. This one entry is the reason the map is keyed by
     # operator: `==` here would be a different promise to every consumer's
     # resolver, with no count anywhere changing to show it.
-    "pyproject.toml": {"~=": 1},
+    "pyproject.toml": {"exmergo-dex-core~=": 1, "dagster>=": 1, "pyyaml>=": 1},
     # The by-hand command in each end-to-end driver's docstring. Runnable
     # commands, so they are held like every other one: a reader who runs one
     # against a different engine than CI does is not reproducing CI.
@@ -122,9 +192,25 @@ EXPECTED: dict[str, dict[str, int]] = {
     # way the two drivers do. It is the example AND the CI step, so the command
     # in its docstring has to be the command CI runs - a reader running it
     # against a different engine is not reproducing CI.
-    "examples/walk_the_whole_loop.py": {"==": 1},
-    "scripts/drive_dex_against_the_wheel.py": {"==": 1},
-    "scripts/drive_the_write_path_against_the_wheel.py": {"==": 1},
+    "examples/walk_the_whole_loop.py": {
+        "exmergo-dex-core==": 1,
+        "sqlglot==": 1,
+        "dagster>=": 1,
+    },
+    "scripts/drive_dex_against_the_wheel.py": {"exmergo-dex-core==": 1, "sqlglot==": 1},
+    "scripts/drive_the_write_path_against_the_wheel.py": {
+        "exmergo-dex-core==": 1,
+        "sqlglot==": 1,
+    },
+    # None of the engine. The other examples name the orchestrator in their run
+    # commands; the declared-key checks example names the engine by its extra,
+    # `.[dex]`, which is a range, not a pin.
+    "examples/reduce_asset_graph.py": {"dagster>=": 1},
+    "examples/run_declared_key_checks.py": {"sqlglot==": 1, "dagster>=": 1},
+    "examples/write_project_artifact.py": {"dagster>=": 1},
+    # The by-hand command in its docstring runs the shipped contract with pytest
+    # and no engine pin of its own.
+    "scripts/run_the_shipped_contract_from_the_wheel.py": {"pytest==": 1},
 }
 
 
@@ -139,6 +225,22 @@ def _tracked_files() -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
+@functools.lru_cache(maxsize=1)
+def _texts() -> tuple[tuple[str, str], ...]:
+    """Every tracked file that reads as text, with its path, read once."""
+
+    found: list[tuple[str, str]] = []
+    for name in _tracked_files():
+        path = REPO_ROOT / name
+        if not path.is_file():
+            continue
+        try:
+            found.append((name, path.read_text(encoding="utf-8")))
+        except (UnicodeDecodeError, OSError):
+            continue
+    return tuple(found)
+
+
 def _pins() -> dict[str, list[tuple[str, str]]]:
     """Every pin in every tracked file, keyed by path.
 
@@ -148,17 +250,28 @@ def _pins() -> dict[str, list[tuple[str, str]]]:
     """
 
     found: dict[str, list[tuple[str, str]]] = {}
-    for name in _tracked_files():
-        path = REPO_ROOT / name
-        if not path.is_file():
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
-            continue
+    for name, text in _texts():
         matches = [(m.group(1), m.group(2)) for m in _PIN.finditer(text)]
         if matches:
             found[name] = matches
+    return found
+
+
+def _tool_pins() -> dict[str, list[tuple[str, str]]]:
+    """Every tool pin in `_TOOLS`, as (spelling, version), keyed by path.
+
+    The same whole-tree scan as `_pins`, for the same reason.
+    """
+
+    found: dict[str, list[tuple[str, str]]] = {}
+    for name, text in _texts():
+        matches = [
+            (m.group(1).lower() + m.group(2), m.group(3))
+            for m in _TOOL_PIN.finditer(text)
+        ]
+        kept = [(spelling, version) for spelling, version in matches if spelling in _TOOLS]
+        if kept:
+            found[name] = kept
     return found
 
 
@@ -185,15 +298,19 @@ def test_the_pin_sites_are_where_this_test_thinks_they_are():
     the bump that gets it wrong.
     """
 
-    actual = {
-        name: dict(Counter(operator for operator, _ in matches))
-        for name, matches in _pins().items()
-    }
+    actual: dict[str, Counter[str]] = {}
+    for name, matches in _pins().items():
+        actual.setdefault(name, Counter()).update(
+            f"exmergo-dex-core{operator}" for operator, _ in matches
+        )
+    for name, matches in _tool_pins().items():
+        actual.setdefault(name, Counter()).update(spelling for spelling, _ in matches)
+    found = {name: dict(counts) for name, counts in actual.items()}
 
-    assert actual == EXPECTED, (
-        "the exmergo-dex-core pin sites have changed, by file and by operator.\n"
+    assert found == EXPECTED, (
+        "the pin sites have changed, by file and by package and operator.\n"
         f"  expected: {dict(sorted(EXPECTED.items()))}\n"
-        f"  actual:   {dict(sorted(actual.items()))}\n"
+        f"  actual:   {dict(sorted(found.items()))}\n"
         "Update EXPECTED in the same change that adds, removes or re-operators a "
         "pin, and say in the commit why it moved. If an operator changed in "
         "`pyproject.toml`, read the 'two pins' section of AGENTS.md first: that "
@@ -216,6 +333,31 @@ def test_every_exact_pin_names_one_version():
         "release workflow and every documented reproduction command install the "
         "same engine, or the command a reader runs is not the command that was "
         "proved."
+    )
+
+
+@pytest.mark.parametrize("spelling", _TOOLS)
+def test_every_tool_pin_names_one_version(spelling: str):
+    """Each tool pin says the same thing at every site (#249, ruling 7.13).
+
+    The count above sees a site added or removed, never one whose version
+    moved, so without this a bump to one copy would read green. A Dependabot
+    pull request that moves one copy goes red here until the others move with
+    it, which is the cost ruling 7.10 named.
+    """
+
+    versions = {
+        version
+        for matches in _tool_pins().values()
+        for found, version in matches
+        if found == spelling
+    }
+
+    assert len(versions) == 1, (
+        f"the `{spelling}` pins disagree: {sorted(versions) or 'none found'}. "
+        "Every command that installs it installs the same version, or the "
+        "command a reader runs is not the command CI ran. Move every site in "
+        "the same change; `EXPECTED` lists the files that carry one."
     )
 
 
@@ -295,6 +437,106 @@ def test_the_published_extra_is_a_range_and_the_tested_pin_is_exact():
     assert tested and set(tested) == {"=="}, (
         f"the checks workflow uses {tested or 'no pin'} where an exact pin "
         "belongs. A demonstration should name the version it ran against."
+    )
+
+
+#: A Python 3.1x minor, not inside a longer version: a tool's `30.13.0` is not
+#: an interpreter. A patch release, which `--python` accepts, is counted under
+#: its minor. Only the minor's number is captured. No minor is written in this
+#: file, which would count itself.
+_MINOR = re.compile(r"(?<![0-9.])3\.(1[0-9])(?:\.[0-9]+)?(?![0-9]|\.[0-9])")
+
+#: Left out of the interpreter count, with the reason. The changelog's entries
+#: are records of their release: a floor raised later leaves an entry that
+#: names the old one true, so its mentions are not statements of the set.
+_NOT_STATEMENTS = frozenset({"CHANGELOG.md"})
+
+#: Every place a Python 3.1x minor is written, per file and per minor (#249,
+#: ruling 7.2): the `--python` sites, the classifiers, the matrix, and the
+#: statements in prose. The set is claimed in all of them, and they move
+#: together when an interpreter is added or the floor is raised, so a change
+#: that moves one updates these counts in the same change.
+#:
+#: A superset, read by pattern rather than by meaning: a few mentions are facts
+#: about Python rather than claims about this package (the minor `tomllib`
+#: arrived in, a traceback's format in two vendored scripts). Telling them apart is a
+#: reading, and a count is what replaces one; they are counted with the rest.
+#:
+#: Keyed by the minor after `3.`, as an integer, so this map writes no
+#: interpreter and the scan of every tracked file does not count it.
+EXPECTED_INTERPRETERS: dict[str, dict[int, int]] = {
+    # The matrix, the `--python` sites (the cross-product cell and the coding
+    # standard's floor), and the comments that state the set and the floor.
+    # The one minor past the set is the comment naming the next to be claimed.
+    ".github/workflows/checks.yml": {10: 12, 11: 4, 12: 1, 13: 5, 14: 1},
+    # The cross-product cell, which moves with `engine-ends`.
+    ".github/workflows/dbt-newest.yml": {13: 3},
+    ".github/workflows/upstream-main.yml": {13: 3},
+    "AGENTS.md": {10: 10, 11: 4, 12: 2, 13: 3},
+    "README.md": {10: 2, 11: 1},
+    "docs/design/dagster-to-dex.md": {13: 1},
+    "docs/design/verification.md": {10: 9, 11: 3, 12: 2, 13: 8},
+    "examples/run_declared_key_checks.py": {11: 1, 13: 2},
+    # The floor, the classifiers, mypy's `python_version` and the comments on
+    # them; the minor past the set is Dagster's own ceiling, quoted.
+    "pyproject.toml": {10: 8, 11: 4, 12: 2, 13: 3, 15: 1},
+    # Vendored copies, never edited here: a traceback's format, not a claim.
+    "scripts/check_closing_keywords.py": {11: 1},
+    "scripts/test_check_closing_keywords.py": {11: 1},
+    "tests/test_criterion_guard.py": {10: 1, 11: 2},
+}
+
+
+def test_the_classifiers_the_floor_and_the_matrix_name_one_set_of_interpreters():
+    """The three statements of the interpreters a resolver or CI reads (7.2).
+
+    The classifiers say what the project page claims, `requires-python` what a
+    resolver admits, and the `python-floor` matrix what CI runs. The matrix
+    and the classifiers are one set, and the floor is that set's oldest. A
+    classifier added without a matrix entry, or the floor raised in one place,
+    goes red here.
+    """
+
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    classifiers = re.findall(r'"Programming Language :: Python :: (3\.[0-9]+)"', pyproject)
+    floor = re.findall(r'^requires-python\s*=\s*">=\s*(3\.[0-9]+)"', pyproject, flags=re.M)
+    workflow = yaml.safe_load(
+        (REPO_ROOT / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8")
+    )
+    matrix = [str(v) for v in workflow["jobs"]["python-floor"]["strategy"]["matrix"]["python"]]
+
+    assert classifiers, "pyproject.toml names no `Programming Language :: Python :: 3.x`"
+    assert len(floor) == 1, f"pyproject.toml's requires-python floor reads as {floor}"
+    assert sorted(classifiers, key=_parse) == sorted(matrix, key=_parse), (
+        f"the classifiers claim {classifiers} and the python-floor matrix runs "
+        f"{matrix}. A claimed interpreter CI does not run is a claim nothing "
+        "checks, and one CI runs and the page does not claim is unstated."
+    )
+    assert min(classifiers, key=_parse) == floor[0], (
+        f"requires-python admits >={floor[0]} and the oldest classifier is "
+        f"{min(classifiers, key=_parse)}. Raise or lower the floor in every "
+        "place at once."
+    )
+
+
+def test_the_interpreters_are_written_where_this_test_thinks_they_are():
+    """Per file and per minor, in both directions, as `EXPECTED` is."""
+
+    found: dict[str, dict[int, int]] = {}
+    for name, text in _texts():
+        if name in _NOT_STATEMENTS:
+            continue
+        minors = Counter(int(minor) for minor in _MINOR.findall(text))
+        if minors:
+            found[name] = dict(minors)
+
+    assert found == EXPECTED_INTERPRETERS, (
+        "the places a Python minor is written have changed, by file and by "
+        "minor.\n"
+        f"  expected: {dict(sorted(EXPECTED_INTERPRETERS.items()))}\n"
+        f"  actual:   {dict(sorted(found.items()))}\n"
+        "Update EXPECTED_INTERPRETERS in the same change. If the set of "
+        "interpreters moved, every file here states it: move them together."
     )
 
 
