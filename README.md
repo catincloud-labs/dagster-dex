@@ -158,10 +158,11 @@ since no check here runs dbt. No dbt engine other than dbt-core is claimed.
   `not_null`, every test not named above, and a test above at a place not
   named, are accepted and read as nothing: a key is declared by a
   uniqueness test alone.
-- **`ref()` and `source()`.** A join's ``to`` reads `ref('<model>')` with one
-  argument, and `source('<source>', '<table>')` as `<source>.<table>`. A
-  `ref()` naming a package or a version reads as no join, with a note. A
-  semantic model's ``model`` reads `ref('<model>')` or a bare name.
+- **`ref()` and `source()`.** A join's ``to`` reads `ref('<model>')`,
+  `ref('<package>', '<model>')` as a join to `<model>`, as dbt does, and
+  `source('<source>', '<table>')` as `<source>.<table>`. A `ref()` naming a
+  version reads as no join, with a note. A semantic model's ``model`` reads
+  `ref('<model>')` or a bare name.
 - **Sources.** Under ``sources``, each source's ``name``, ``schema`` and ``tables``,
   each table's ``name`` and ``columns``, and each column's ``name``.
 - **Semantic models and metrics, in dbt's older spelling.** Under

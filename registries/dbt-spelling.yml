@@ -193,7 +193,7 @@ kept:
     places:
       - relationships.to
     read_by: _relationship_target
-    reads: "`ref('<model>')`, one argument only, as the join's target"
+    reads: "`ref('<model>')`, or `ref('<package>', '<model>')`, as the join's target `<model>`; a version is not read"
   - spelling: source
     kind: form
     places:

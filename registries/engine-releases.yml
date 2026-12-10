@@ -328,7 +328,7 @@ entries:
       - tests/test_dex_bridge.py
 
   - id: reader_parity_marks
-    release: "1.19.4"
+    release: "1.19.5"
     kind: read_at
     says: >-
       The release the parity check's marks were read at: the newest the
