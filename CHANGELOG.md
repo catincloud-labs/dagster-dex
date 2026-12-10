@@ -19,14 +19,18 @@ major if you depend on the contract.
 suite compares the package's own lists with what they list (#262, under the
 registries epic's decision 5, #249). The `[dex]` extra's engine floor and the
 tested pin move to exmergo-dex-core 1.10.0, the first release in which 1.4.0's
-`data_tests=True` works end to end (#271).
+`data_tests=True` works end to end (#271). The parser reads a join to a
+model in another package or project, which it noted and read as no join
+(#294).
 
 **What it costs to move.** A pin on the major, `dagster-dex~=1.0`, admits
 this release. **The `[dex]` extra is `~=1.10`, from
 `~=1.8`:** a consumer held on exmergo-dex-core 1.8.x or 1.9.x stays on
 dagster-dex 1.4.x, which was tested against those engines at its release,
 and one on 1.10.0 or later loses nothing. A consumer without the `[dex]` extra sees no difference
-from the floor. Nothing else 1.4.0 offered is withdrawn. **`from
+from the floor. **The parser's note for a package `ref()`, which 1.4.0
+added, is withdrawn,** and a file declaring one gives one more join, with
+or without the extra (*Fixed*). Nothing else 1.4.0 offered is withdrawn. **`from
 dagster_dex.dex import *` now also brings in `GRAIN_COVERAGE_FROM`,** the
 first exmergo-dex-core release whose `maintain verify` result carries
 `grain_coverage`, as a version tuple. A module that star-imports
@@ -39,8 +43,9 @@ import bringing it in pins the minor that carries this entry,** since
 **Why this is a minor and not 2.0.** One name is added to one `__all__`, and
 none is removed. Making `GRAIN_COVERAGE_FROM` private instead would have
 removed a name importable since 1.2.0, a breaking change, which waits for 2.0
-(#249's pin, item 7). No signature and no behaviour under `src/` changes:
-the rest of the change to `src/dagster_dex/dex.py` is comments. The engine
+(#249's pin, item 7). No signature under `src/` changes, and the rest of
+the change to `src/dagster_dex/dex.py` is comments. One behaviour changes,
+a fix to what the parser reads, under *Fixed* below. The engine
 floor moves in this minor by the owner's ruling on #271 (comment
 7567431195), as 0.5.0's and 0.6.0's did in theirs: it moves no name and no
 signature of the seam, and the release that raises it is a minor, not a
@@ -98,6 +103,23 @@ patch.
   `_UNPLACED`. A value exmergo-dex-core adds or renames can cost a declared
   key its pass and never grants one, and a value it drops leaves an entry
   that is stale and harmless. What the package does does not change.
+
+### Fixed
+
+- **A `relationships` test whose `to:` is `ref('<package>', '<model>')`
+  read as no join, with a note** (#294, under #250's ruling 3.1). It now
+  reads as a join to `<model>`, as dbt means it and as exmergo-dex-core's
+  schema-YAML reader reads it from 1.19.5, and the note is gone. So
+  `ref('my_package', 'dim_date')` declares a join to `dim_date`, which
+  `declarations()` returns and dex's `definitions()` carries as a foreign
+  key, whether or not the asset graph builds `dim_date`, as a join to a
+  `source()` names a source. **A file declaring one now gives one more
+  join than before, and a consumer matching the note "declares a
+  relationship to a model in another package or project" no longer finds
+  it.** A version after the model's name, `ref('my_package', 'dim_date',
+  v=2)`, still reads as no join with the model-version note (#250, ruling
+  3.4), and a semantic model's `model:` still does not read the package
+  form.
 
 ## 1.4.0 - 2026-12-09
 
