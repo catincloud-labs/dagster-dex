@@ -41,7 +41,7 @@ from .protocol import (
     tier_of,
 )
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 # What the write tier needs is here beside what the read tiers need. `tier_of`
 # and `EditableProject` were already exported, so a consumer could ask whether a
