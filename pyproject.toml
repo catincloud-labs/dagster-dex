@@ -25,6 +25,10 @@ version = "1.4.0"
 # often as in browsers, so it gets the punctuation that survives both.
 description = "Let dex read your Dagster asset graph the way it reads a dbt project: keys, joins, sources, semantics, drift"
 readme = "README.md"
+# This field and `LICENSE` state one fact, and are kept apart on purpose
+# (#249, ruling 1.6): `LICENSE` is the license's own text and this field names
+# it for PyPI, neither can be read from the other in the tree, and a change of
+# license rewrites both in one change.
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 # Matches Dagster's own floor (it supports >=3.10,<3.15), because a format for

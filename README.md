@@ -105,12 +105,29 @@ project:
     assets: my_project.definitions:all_assets
 ```
 
+### The options
+
+<!-- held to the code: scripts/check_readme_options.py holds this table, each yaml example's format and options, each `name:` span and the table-name keys below to the constants in src/dagster_dex/dex.py and src/dagster_dex/project.py -->
+
+Any other option is refused by name, so a typo cannot pass for a setting.
+
+| Option | Names the project's source | Admitted beside `artifact:` | What it gives |
+| --- | --- | --- | --- |
+| `assets:` | yes | no | a live asset graph, as `module:attribute`, reduced in the calling process |
+| `artifact:` | yes | - | a project reduced earlier, read from what `dagster_dex.artifact.dump` wrote |
+| `name:` | no | no | the project's name |
+| `declarations:` | no | yes | the directory of declaration files, and where edits land |
+| `semantics:` | no | no | the directory of semantic files |
+| `sources:` | no | no | the directory of source declarations |
+| `relations:` | no | yes | each model's table, which wins over its asset's metadata |
+
 ### Naming each model's table
 
 dex places a model in the warehouse by its relation, and `maintain verify`
 judges a declared key only on a model it can place. The format takes each
-model's relation from the `dagster/table_name` key in its asset's metadata,
-where Dagster itself keeps a table name. Where that is missing or wrong,
+model's relation from its asset's metadata, where Dagster itself keeps a
+table name, under the first of these keys present: `dagster/table_name`,
+then `dagster/relation_identifier`. Where that is missing or wrong,
 `relations:` corrects it per model, and wins:
 
 ```yaml
@@ -124,9 +141,9 @@ project:
 
 A model with no table from either place is reported in a note, so a run that
 could not judge it does not read as a clean one, and a name under `relations:`
-that matches no built model is an error. `relations:` is also
-admitted beside `artifact:`, where it corrects what the artifact carries
-without writing it again.
+that matches no built model is an error. Where the table under *The
+options* admits `relations:` beside `artifact:`, it corrects what the
+artifact carries without writing it again.
 
 ### Which of dbt's spellings the declaration files are read in
 
@@ -408,17 +425,20 @@ project:
     artifact: project/my_project.json   # written by dagster_dex.artifact.dump
 ```
 
-Name exactly one of the two; a config with both, or with neither, is an error.
-An artifact carries its own semantics, sources and name, so `semantics:`,
-`sources:` and `name:` are errors beside it, and **an artifact path with no
-file behind it is an error too**, never an empty project. The reasons for each
+Name exactly one of the options the table under
+[*The options*](#the-options) marks as naming the project's source; a config
+naming more, or none, is an error. An artifact carries what some options would
+give, so an option the table does not admit beside `artifact:` is an error
+there, and **an artifact path with no file behind it is an error too**, never
+an empty project. The reasons for each
 refusal are in `help(dagster_dex.dex.project_from_context)` and in the
 docstring of `_project_from_artifact` in `src/dagster_dex/dex.py`.
 
 #### Reaching the write tier over the artifact transport
 
-`declarations:` is the one option admitted beside `artifact:`. Its directory
-**replaces** the declarations the artifact holds, and is where edits land:
+`declarations:` is admitted beside `artifact:`, as the table under
+[*The options*](#the-options) says. Its directory **replaces** the
+declarations the artifact holds, and is where edits land:
 
 ```yaml
 project:

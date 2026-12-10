@@ -10,12 +10,13 @@
 # Read by `tests/test_dbt_spelling.py`, through `scripts/load_registry.py`,
 # which refuses a key written twice. That test checks this file's shape, holds
 # each kept spelling to the parser with a contract case, and compares both
-# lists with the pinned files (`scripts/dbt_spelling.py` says how).
+# lists with the pinned files (`scripts/dbt_spelling.py` says how), and holds
+# the values this header states for a field equal to the set it takes (#299).
 # `scripts/check_readme_spellings.py` reads `kept` through the same loader and
 # holds each spelling the README's section on dbt's spellings marks to it, one
 # way (#267).
 #
-# `kind` says what a spelling is, and what `places` means for it:
+# The values `kept.kind` takes, each with what `places` means for it:
 #
 #   key    a mapping key; each place is a path in a declaration file: `$` for
 #          the document's top level, `.<key>` for the value under a key, and
@@ -38,8 +39,12 @@
 # A pin moves only in the change that applies a ruling on a red from the
 # daily run against the newest, and a key that joins the kept list moves the
 # schema pin in the same change (#250, ruling 8.3). A pin's `newest` says what
-# that run reads in its place (#250, ruling 8.2): `head`, its repository's
-# default branch head, or `release`, its latest release on GitHub or PyPI.
+# that run reads in its place (#250, ruling 8.2).
+#
+# The values `pins.newest` takes:
+#
+#   head      its repository's default branch head
+#   release   its latest release on GitHub or PyPI
 #
 # `exempt`, at the end, is the write side's one recorded exemption, in its
 # two parts (#250, rulings 1.2, 4.1 and 6.6; #256, comment 7560951802). What
@@ -47,11 +52,17 @@
 # by `tests/test_dbt_spelling_writes.py`, and a refusal is red unless an entry
 # covers it: the entry's `schema`, one of its `writes`, one of its `places`
 # (a path as `places` above, `[]` for each item), and every property the
-# refusal names, which the entry's `refusal` says is `missing` or
-# `unexpected`. A refusal that names no property, or whose value holds an
-# error that names none, such as a wrong type, is covered by no entry. An
+# refusal names, of the kind the entry's `refusal` gives. A refusal that
+# names no property, or whose value holds an error that names none, such as
+# a wrong type, is covered by no entry. An
 # entry, or any write, place or property in it, that covers no refusal is
 # red too. `part` says which part of the exemption an entry is.
+#
+# The values `exempt.refusal` takes:
+#
+#   missing      a property the schema requires at the place, which the
+#                write does not hold
+#   unexpected   a property the schema does not allow at the place
 
 pins:
   - name: latest

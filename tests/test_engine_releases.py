@@ -9,8 +9,9 @@ file, for #260:
 - **checks the file's shape** with plain assertions: the fields each entry
   carries, their types, no field this file does not know, and the fixed set of
   values `kind` takes (#249, rulings 4.1 and 6.3). The fields and the set live
-  here, and nowhere else. The file is read through `scripts/load_registry.py`,
-  which refuses a key written twice (ruling 4.2);
+  here. The file's header states the set too, as a copy, and is held to
+  `KINDS` here (#299); `scripts/load_registry.py` reads the header and the
+  file, and refuses a key written twice (ruling 4.2);
 - **holds the file equal to every `*_FROM` constant** (ruling 7.8), both ways:
   a constant no entry names is red, and so is an entry naming a constant its
   file does not define, or stating another version. A constant is an
@@ -138,6 +139,44 @@ def shape_errors(data: Any) -> list[str]:
 
 def test_the_file_for_engine_releases_has_its_shape():
     assert shape_errors(REGISTRY) == []
+
+
+#: Each set this file's header may state, by the name its marker gives it.
+STATED = {"kind": KINDS}
+
+
+def test_the_header_states_exactly_the_values_kind_takes():
+    """The header's statement of `KINDS` is a copy, held as ruling 7.9 holds
+    the guard table's lead-in (#299). Read in the form
+    `scripts/load_registry.py` fixes, so a value line outside it is red."""
+
+    text = PATH.read_text(encoding="utf-8")
+    assert loader.stated_values(text), "the header states no set, so the comparison held nothing"
+    assert loader.stated_errors(text, STATED) == []
+
+
+_MARKED = "# The values `kind` takes, each saying what `release` means:"
+
+
+@pytest.mark.parametrize(
+    ("plant", "expected"),
+    [
+        (lambda t: t.replace("#   read_at", "#   read_on"), "which takes ['changed', 'read_at']"),
+        (lambda t: re.sub(r"#   read_at.*\n(?:#\s{4,}.*\n)*", "", t), "which takes ['changed', 'read_at']"),
+        (lambda t: t.replace(_MARKED, "# `kind` says what `release` means:"), "under no marker"),
+        (lambda t: t.replace(_MARKED, _MARKED.replace("`kind`", "`sort`")), "`sort`, which takes no fixed set"),
+        (lambda t: t.replace(_MARKED, _MARKED + "\n#\n#   changed\n#\n" + _MARKED), "marked a second time"),
+        (lambda t: t.replace(_MARKED, "# The values `upstream` takes:\n#\n" + _MARKED), "states no value under it"),
+    ],
+    ids=[
+        "a value outside the set", "a value of the set left out", "a value under no marker",
+        "a field with no set", "a field marked twice", "a marker with no value",
+    ],
+)
+def test_the_header_comparison_is_red_on_a_planted_defect(plant, expected):
+    text = plant(PATH.read_text(encoding="utf-8"))
+    errors = loader.stated_errors(text, STATED)
+    assert any(expected in error for error in errors), errors
 
 
 def _planted(change: Callable[[dict[str, Any]], None]) -> dict[str, Any]:

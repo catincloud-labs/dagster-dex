@@ -69,6 +69,9 @@ from typing import Any
 
 import yaml
 
+# `_TEST_KEYS` is read from the parser rather than written again here: the keys
+# dbt lists an entry's tests under have one home (#249, ruling 2.10).
+from .declarations import _TEST_KEYS
 from .model import Fingerprint, ProjectDeclarations, definition_hash
 from .project import DagsterProject, EditableDagsterProject, _within
 from .protocol import EditOutcome, ProposedEdit
@@ -158,10 +161,6 @@ class ArgumentsBlindProject(DagsterProject):
 
     def declarations(self) -> ProjectDeclarations:
         return _declarations_rewritten(self, _drop_arguments)
-
-
-#: The keys dbt lists an entry's tests under.
-_TEST_KEYS = ("tests", "data_tests")
 
 
 def _declarations_rewritten(

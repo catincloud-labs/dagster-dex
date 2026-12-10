@@ -753,9 +753,10 @@ class EditableProjectContract:
     failure is the format's own exception.
 
     **The derived tests leave files where the hook staged.** The mixed-set
-    test writes ``<stem>_dagster_dex_contract_probe<suffix>`` beside the
-    staged target, and a format admitting the prefix probe writes one in a
-    sibling of its surface. Stage in a scratch directory, never a real one.
+    test writes one beside the staged target, named for the target with
+    ``_`` and ``dagster_dex.conformance._PROBE`` after its stem, and a format
+    admitting the prefix probe writes one in a sibling of its surface. Stage
+    in a scratch directory, never a real one.
 
     Supply one hook::
 

@@ -183,12 +183,13 @@ def declaration_check_specs(
 
     Each spec carries the claim id under :data:`CLAIM_ID`, and the declared
     model and columns under :data:`MODEL` and :data:`COLUMNS`. Its name is
-    ``declared_key__<column>__<column>``, which carries every column. The
-    columns are the claim id's: a composite's sorted and lowercased, so
-    reordering one does not rename its check. A column holding a character a
-    Dagster name cannot hold is written with ``_`` in its place, and the name
-    then ends with ``__`` and the first 12 characters of the claim id, since
-    the replacement can map two columns to one name. Two keys on one asset that
+    ``_PREFIX`` and then each column, each joined by ``_SEPARATOR``, so it
+    carries every column. The columns are the claim id's: a composite's
+    sorted and lowercased, so reordering one does not rename its check. A
+    column holding a character a Dagster name cannot hold is written with
+    ``_`` in its place, and the name then ends with ``_SEPARATOR`` and the
+    first ``_SUFFIX_LENGTH`` characters of the claim id, since the
+    replacement can map two columns to one name. Two keys on one asset that
     would still share a name both take that suffix, and a key whose name is
     taken even so is named in the notes rather than rendered; see
     :func:`_names` for which one keeps it.
@@ -297,7 +298,7 @@ def _place(
 
 
 def _base_name(entry: _Placed) -> str:
-    """``declared_key__<column>__<column>``, suffixed when a column was rewritten."""
+    """``_PREFIX`` and the columns, joined by ``_SEPARATOR``, suffixed when a column was rewritten."""
 
     _, columns = _key_identity(entry.key)
     segments = [_NOT_NAME_CHARACTERS.sub("_", column) for column in columns]
@@ -328,8 +329,8 @@ def _names(placed: list[_Placed], notes: list[str]) -> list[tuple[_Placed, str]]
     1.13.29). **A name ending in its own key's claim id keeps it**, so which
     key goes unrendered does not turn on declaration order: the other key's
     name only happens to end in those characters. Between two names that both
-    do, which needs 48 bits of two claim ids to agree, the first declared
-    keeps it.
+    do, which needs the first ``_SUFFIX_LENGTH`` characters of two claim ids
+    to agree, the first declared keeps it.
     """
 
     bases = [(entry, _base_name(entry)) for entry in placed]

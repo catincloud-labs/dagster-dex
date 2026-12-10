@@ -13,12 +13,15 @@ contract observed only to pass has not been shown to be one, so each format in
 tier 3, and the set that fails has to be exactly the set it is built to fail.
 The same holds from the
 built wheel, outside this tree, in `scripts/run_the_shipped_contract_from_the_wheel.py`.
+Each planted format's docstring names that set as well, and is held to it
+(#299).
 """
 
 from __future__ import annotations
 
 import importlib.util
 import inspect
+import re
 import tempfile
 from pathlib import Path
 
@@ -26,7 +29,7 @@ import pytest
 import yaml
 
 import dagster_dex.planted
-from dagster_dex import DagsterProject, ProjectModel
+from dagster_dex import DagsterProject, ProjectModel, conformance
 from dagster_dex.conformance import (
     EditableProjectContract,
     FingerprintedProjectContract,
@@ -134,8 +137,8 @@ WRITE_CONTRACT_TESTS = _tests_of(EditableProjectContract)
 #: `PLANTED_WRITE` for tier 3. Every other test of its tier's contract has to
 #: pass on it. `REFUSING` in `scripts/run_the_shipped_contract_from_the_wheel.py`
 #: holds the same sets, both tiers, against the built wheel. The tests at the
-#: end of this file hold both tables to `dagster_dex.planted.__all__`, and
-#: `REFUSING` to both tables.
+#: end of this file hold both tables to `dagster_dex.planted.__all__`,
+#: `REFUSING` to both tables, and each class's docstring to its entry.
 PLANTED = {
     SourceBlindProject: {
         "test_gaining_an_external_source_is_visible_as_drift": AssertionError,
@@ -361,3 +364,32 @@ def test_the_watching_it_refuse_table_names_every_format_planted_ships():
     }
 
     assert named == _shipped()
+
+
+#: A double-backticked span in a docstring, where a planted format's docstring
+#: names the contract, the tests and the exception.
+_SPAN = re.compile(r"``([^`]+)``")
+
+
+@pytest.mark.parametrize(
+    ("planted", "contract"),
+    [(cls, FingerprintedProjectContract) for cls in PLANTED]
+    + [(cls, EditableProjectContract) for cls in PLANTED_WRITE],
+    ids=lambda value: value.__name__,
+)
+def test_each_planted_docstring_names_what_its_table_entry_holds(planted, contract):
+    """The module docstring of `dagster_dex.planted` tells an implementer that
+    the tests each class's docstring names are the ones that fail, so those
+    names are a copy of the class's entry in `PLANTED` or `PLANTED_WRITE`, held
+    equal here (#299). So are the contract and the exception, where the
+    docstring names them: a contract named is the one the entry runs under or
+    a base of it, and the exceptions named are the entry's."""
+
+    tests = {**PLANTED, **PLANTED_WRITE}[planted]
+    spans = _SPAN.findall(inspect.getdoc(planted) or "")
+    assert {span for span in spans if span.startswith("test_")} == set(tests)
+    contracts = [span for span in spans if span.endswith("Contract")]
+    wrong = [name for name in contracts if not issubclass(contract, getattr(conformance, name))]
+    assert not wrong, f"{planted.__name__} names contracts it does not run under: {wrong}"
+    errors = {span.rsplit(".", 1)[-1] for span in spans if span.endswith("Error")}
+    assert not errors or errors == {kind.__name__ for kind in tests.values()}, errors

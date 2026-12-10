@@ -12,10 +12,19 @@ the key and the line of its second appearance.
 
 It is the loader alone. What a file must hold is checked by the test that
 reads it, with plain assertions (ruling 4.1), so this knows no file's shape.
+
+`stated_values` reads the one form a registry file's header states a
+classifying field's values in (#299): a marker line naming the field, then
+one line per value. The set's home is the test that reads the file (ruling
+6.3), so a header that states it is a copy, and the test holds each stated
+set equal to its home (rulings 7.9 and 6.3). A definition line outside a
+marked block is refused, so a marker deleted or misspelt cannot leave a
+stated set unread.
 """
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -55,3 +64,77 @@ def load(path: Path) -> Any:
     """The data the registry file at `path` holds, as `loads` reads it."""
 
     return loads(path.read_text(encoding="utf-8"))
+
+
+#: The line that opens a stated set: ``# The values `<field>` takes`` and, on
+#: the same line, anything up to a closing colon. `<field>` is the field's
+#: name, after its section's and a dot where the file has sections.
+MARKER = re.compile(r"# The values `([a-z_]+(?:\.[a-z_]+)?)` takes\b[^:]*:")
+#: A value's line: three spaces, the value, then its meaning after two or more.
+_VALUE = re.compile(r"#   ([a-z_]+)(?:\s{2,}\S.*)?")
+#: A line continuing a value's meaning, indented past the value.
+_CONTINUED = re.compile(r"#\s{4,}\S.*")
+
+
+class UnreadHeader(ValueError):
+    """A registry file's header states a value outside the one form this reads."""
+
+
+def header(text: str) -> list[str]:
+    """The comment lines a registry file opens with, up to its first other line."""
+
+    lines: list[str] = []
+    for line in text.splitlines():
+        if not line.startswith("#"):
+            break
+        lines.append(line.rstrip())
+    return lines
+
+
+def stated_values(text: str) -> dict[str, list[str]]:
+    """Each field whose values the header of `text` states, with those values
+    in the order written. A value line in no marked block, a marker with no
+    value under it, or a field marked twice is refused with `UnreadHeader`."""
+
+    stated: dict[str, list[str]] = {}
+    field: str | None = None
+    for number, line in enumerate(header(text), start=1):
+        opened = MARKER.fullmatch(line)
+        if opened:
+            if opened.group(1) in stated:
+                raise UnreadHeader(f"line {number}: `{opened.group(1)}` is marked a second time")
+            field = opened.group(1)
+            stated[field] = []
+            continue
+        value = _VALUE.fullmatch(line)
+        if value and field is not None:
+            stated[field].append(value.group(1))
+        elif value:
+            raise UnreadHeader(f"line {number}: {line!r} states a value under no marker")
+        elif line == "#" and field is not None and not stated[field]:
+            continue
+        elif not (_CONTINUED.fullmatch(line) and field is not None and stated[field]):
+            field = None
+    empty = sorted(name for name, values in stated.items() if not values)
+    if empty:
+        raise UnreadHeader(f"a marker states no value under it: {empty}")
+    return stated
+
+
+def stated_errors(text: str, sets: dict[str, set[str]]) -> list[str]:
+    """How the sets the header of `text` states differ from `sets`, each set by
+    its marked name; empty when each stated set is exactly its set, once each.
+    A header need not state every set, so a set it leaves out is no error."""
+
+    try:
+        stated = stated_values(text)
+    except UnreadHeader as exc:
+        return [str(exc)]
+    errors: list[str] = []
+    for field, values in stated.items():
+        held = sets.get(field)
+        if held is None:
+            errors.append(f"the header states values for `{field}`, which takes no fixed set")
+        elif sorted(values) != sorted(held):
+            errors.append(f"the header states {values} for `{field}`, which takes {sorted(held)}")
+    return errors

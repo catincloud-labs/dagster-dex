@@ -33,10 +33,9 @@ arriving while the first one's issue is open is news, and keyed on the test
 id it would be absorbed. Any other red is keyed as below.
 
 **What the issue is keyed on, and why the test id alone is not enough.** The
-coverage guard in `tests/test_upstream_contract.py`,
-`test_every_contract_upstream_ships_is_mixed_in_or_explicitly_declined`, is ONE
-test id that goes red on every new upstream contract: it fired for 1.9.0's
-`SemanticCatalogContract` (#64) and for 1.11.0's `SemanticCatalogSourceContract`
+coverage guard in `tests/test_upstream_contract.py`, the test `_DETAIL` below
+is keyed by, is ONE test id that goes red on every new upstream contract: it
+fired for 1.9.0's `SemanticCatalogContract` (#64) and for 1.11.0's `SemanticCatalogSourceContract`
 (#86). Against a moving `main` it goes red the day a contract is added and stays
 red until the contract is declined by name here. De-duplicated on the test id, a
 second new contract arriving while the first's issue is open would be absorbed

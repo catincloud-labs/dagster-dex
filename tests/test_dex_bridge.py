@@ -1166,7 +1166,8 @@ def _artifact_with_a_directory(tmp_path, *, artifact_declares=True):
 
 
 class TestAnArtifactWithADeclarationsDirectory:
-    """The one option admitted beside `artifact:`, and why it supersedes.
+    """`declarations:` beside `artifact:`, which `_ARTIFACT_INAPPLICABLE` admits
+    by leaving it out, and why it supersedes.
 
     An artifact keys declarations by a bare stem and must keep doing so; a bare
     stem is inside no editing surface; so an edit view built from the artifact's

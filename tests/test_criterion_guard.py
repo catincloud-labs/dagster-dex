@@ -25,8 +25,10 @@ that it does, in a temporary directory, as a subprocess.
 where the workflows set the variable, so the cases at the foot of this file
 count where they set it, hold every step that runs the contract file to
 setting it, and refuse a second `DEX_UPSTREAM_` name in a workflow, which is
-how a misspelling would look (#249, rulings 1.3 and 7.6). They read workflow
-files and run nothing.
+how a misspelling would look (#249, rulings 1.3 and 7.6). The last one lists
+every tracked file that names the variable, so a rename in `conftest.py` is
+red against each file still naming the old one (#299). They read files and
+run nothing.
 
 **The real `conftest.py` is copied in, never re-implemented.** A test that
 asserts against its own copy of the logic proves the copy works and says nothing
@@ -346,3 +348,46 @@ def test_no_workflow_names_another_dex_upstream_variable():
         f"a workflow names a DEX_UPSTREAM_ variable other than {REQUIRED_ENV}, "
         "which nothing reads:\n  " + "\n  ".join(others)
     )
+
+
+#: Every tracked file that names `REQUIRED_ENV`'s value, a name one file sets
+#: and others read (#249, rulings 1.3 and 7.6; #299). The workflows set it, the
+#: commands in `AGENTS.md` and `README.md` set it, and the rest name it. Listed
+#: rather than written again, as `WRITES_NEWEST` in `tests/test_dbt_spelling.py`
+#: lists the files naming the newest's variable, so a rename in
+#: `tests/conftest.py` is red against every file here that still names the
+#: old one.
+NAMES_REQUIRED_ENV = {
+    ".github/workflows/checks.yml", ".github/workflows/publish.yml",
+    ".github/workflows/upstream-main.yml", "AGENTS.md", "README.md",
+    "docs/design/verification.md", "pyproject.toml", "tests/conftest.py",
+    "tests/test_criterion_guard.py", "tests/test_upstream_contract.py",
+}
+#: Files left out of the comparison on purpose, each with its reason.
+NAMES_IT_AS_A_RECORD = {
+    "CHANGELOG.md": "records what a release did under the name it had then, and a rename leaves history as it was",
+}
+
+
+def test_every_file_that_names_the_variable_names_it_as_conftest_does():
+    tracked = subprocess.run(
+        ["git", "ls-files"], cwd=HERE.parent, capture_output=True, text=True, check=True
+    ).stdout.split()
+    assert "tests/conftest.py" in tracked, "git listed no tracked file"
+    naming = {
+        name
+        for name in tracked
+        if name not in NAMES_IT_AS_A_RECORD and REQUIRED_ENV in _text(HERE.parent / name)
+    }
+    assert naming == NAMES_REQUIRED_ENV, (
+        f"the files naming {REQUIRED_ENV} differ from the list.\n"
+        f"  named and not listed: {sorted(naming - NAMES_REQUIRED_ENV)}\n"
+        f"  listed and not named: {sorted(NAMES_REQUIRED_ENV - naming)}"
+    )
+
+
+def _text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""

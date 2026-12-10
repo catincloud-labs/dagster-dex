@@ -8,7 +8,9 @@
 - **Reviewed:** 2026-10-30 at `c4e8231`; the asset-check section written
   2026-11-10 against `993f479`, and its executor half brought to #194 on
   2026-11-11 against `57a08e2`; the passages it shared with docstrings
-  re-read and cut to citations 2026-11-24 at `8208278`
+  re-read and cut to citations 2026-11-24 at `8208278`; the asset-check
+  section's line numbers replaced by the symbols they cited 2026-12-10 at
+  `5089492`
 
 This page describes how the translation works today. It decides nothing: each
 decision it touches is linked where it is made, and a change to one is made
@@ -305,7 +307,7 @@ dex-core judges (#180). `src/dagster_dex/checks.py` holds two layers: a spec
 layer that needs neither Dagster nor the engine to import, and an executor
 behind the `[dex]` extra. Neither generates SQL. Each check has one
 implementation, dex-core's `maintain verify`, and everything that touches the
-engine stays in `src/dagster_dex/dex.py`. Line numbers below are at `993f479`.
+engine stays in `src/dagster_dex/dex.py`.
 
 ```mermaid
 flowchart LR
@@ -329,16 +331,16 @@ flowchart LR
 
 Each declared key gets one check. A declared join gets none, for the reason
 the `dagster_dex.checks` module docstring gives. Each join is named instead in
-`dagster_dex.checks.DeclarationCheckSpecs` notes (`_join_notes`, `checks.py`
-line 344), which the executor logs as a warning on every run (line 448), so a
-run's log says what goes unchecked. The ruling is
+`dagster_dex.checks.DeclarationCheckSpecs` notes
+(`dagster_dex.checks._join_notes`), which the executor logs as a warning on
+every run, so a run's log says what goes unchecked. The ruling is
 [#180, comment 6715768229](https://github.com/catincloud-labs/dagster-dex/issues/180#issuecomment-6715768229);
 the dex-core change join checks would wait on is filed as
 [exmergo/dex#1197](https://github.com/exmergo/dex/issues/1197).
 
 ### The spec layer
 
-`dagster_dex.checks.declaration_check_specs` (line 157) takes the
+`dagster_dex.checks.declaration_check_specs` takes the
 declarations and the asset keys, and returns one `AssetCheckSpec` per declared
 key plus notes. Dagster is imported only when it is called, as the module
 docstring says.
@@ -346,40 +348,39 @@ docstring says.
 - **Which asset a spec attaches to** is matched on the asset key's last
   segment, the one step 1 keeps as the model name; the module docstring says
   what happens to a key that matches no asset, or several.
-- **The claim id** is `dagster_dex.checks.claim_id` (lines 122 to 133),
-  `sha256` over the key's kind, model and columns. What it reads, and what it
+- **The claim id** is `dagster_dex.checks.claim_id`, `sha256` over the key's kind, model and columns. What it reads, and what it
   leaves out, are in the module docstring and in `claim_id`'s own.
 - **Each spec's metadata** holds its claim id, model and columns, under
   `dagster_dex.checks.CLAIM_ID`, `dagster_dex.checks.MODEL` and
   `dagster_dex.checks.COLUMNS`. The check is named `declared_key__` followed
   by the columns; the docstring gives the suffix rule for a column a Dagster
   name cannot hold and for two keys that would share a name.
-- **`blocking`** (line 217) is the opt-in, and an id there matching none of
-  the rendered specs raises (line 204); both are in the
-  `declaration_check_specs` docstring.
+- **`blocking`** is the opt-in, and an id there matching none of the
+  rendered specs raises; both are in the `declaration_check_specs`
+  docstring.
 
 ### The executor
 
-`dagster_dex.checks.build_declaration_checks` (line 365) needs Dagster and
+`dagster_dex.checks.build_declaration_checks` needs Dagster and
 the `[dex]` extra. It returns one `multi_asset_check` over the spec layer's
-specs (line 459), which a run may subset. Each run:
+specs, which a run may subset. Each run:
 
 1. logs the spec layer's notes as warnings;
-2. opens ONE engine, `dagster_dex.dex.open_verify_engine` (`dex.py` line
-   1478) unless the caller passes its own opener. The connection may be the
+2. opens ONE engine, `dagster_dex.dex.open_verify_engine`, unless the
+   caller passes its own opener. The connection may be the
    project's own (dex-core's `ConnectionSource`); who sets the cost ceilings
    then is in the `open_verify_engine` docstring;
 3. calls `DexEngine.verify` ONCE, over the models the selected checks
-   name, through `dagster_dex.dex.verify_declared_keys` (line 1531);
+   name, through `dagster_dex.dex.verify_declared_keys`;
 4. maps each result back to its claim by model, columns and source, under
-   `unique_test` or `unique_test_composite` (`_KEY_SOURCES`, line 1400): a
-   `grain_coverage` record (`_record_for`, line 1744) where verify's result
-   carries one, and a `grain_broken` finding (`_broken`, line 1802) for a
-   broken key's count and words;
+   `unique_test` or `unique_test_composite` (`dagster_dex.dex._KEY_SOURCES`):
+   a `grain_coverage` record (`dagster_dex.dex._record_for`) where verify's
+   result carries one, and a `grain_broken` finding
+   (`dagster_dex.dex._broken`) for a broken key's count and words;
 5. yields a result for each check the run selected.
 
-What crosses back from `dex.py` is a `dagster_dex.dex.KeyVerdict` per claim
-(line 1416): plain values, so the Dagster side never handles an engine type.
+What crosses back from `dex.py` is a `dagster_dex.dex.KeyVerdict` per claim:
+plain values, so the Dagster side never handles an engine type.
 
 **A pass is judged on one of two paths,** chosen by whether verify's result
 carries `VerifyResult.grain_coverage` (engines from 1.17.5 do), one record per
@@ -387,11 +388,11 @@ declared key (asked for
 in [exmergo/dex#1223](https://github.com/exmergo/dex/issues/1223); the record
 path is #194's option A, as ruled in
 [comment 6807768619](https://github.com/catincloud-labs/dagster-dex/issues/194#issuecomment-6807768619)).
-The record path is `_judge_by_record` (line 1709) and the other is `_judge`
-(line 1680) with `_skip_reason` (line 1817). The choice is read off the result
-(line 1636), not off the version; `dagster_dex.dex.GRAIN_COVERAGE_FROM` (line
-1379) refuses the second path to an engine whose result should carry the
-field and does not (line 1641). The `[dex]` range admits engines on either
+The record path is `dagster_dex.dex._judge_by_record` and the other is
+`dagster_dex.dex._judge` with `dagster_dex.dex._skip_reason`. The choice is
+read off the result in `verify_declared_keys`, not off the version;
+`dagster_dex.dex.GRAIN_COVERAGE_FROM` refuses the second path to an engine
+whose result should carry the field and does not. The `[dex]` range admits engines on either
 path, and its floor does not move. What each path takes as a pass, and the one
 way the older path fails open, are in the
 `dagster_dex.dex.verify_declared_keys` docstring.
@@ -415,11 +416,11 @@ result and where the code is:
 
 | Default | How it reads in a result | Where |
 | --- | --- | --- |
-| Unmeasured claims | `passed` false, severity WARN, `dagster_dex/measured` false, and the reason under `dagster_dex/reason` and as the description | `KeyVerdict` and `_unmeasured`, `dex.py` lines 1416 to 1434 |
-| Priced probes | every key in the call not measured, with the reason the `verify_declared_keys` docstring gives; `confirm_spend` on the builder is the opt-in | `dex.py` lines 1614 to 1631 |
-| Severity | ERROR only where a claim listed in `blocking` was measured and failed, as the `build_declaration_checks` docstring explains | `checks.py` line 515 |
+| Unmeasured claims | `passed` false, severity WARN, `dagster_dex/measured` false, and the reason under `dagster_dex/reason` and as the description | `dagster_dex.dex.KeyVerdict` and `dagster_dex.dex._unmeasured` |
+| Priced probes | every key in the call not measured, with the reason the `verify_declared_keys` docstring gives; `confirm_spend` on the builder is the opt-in | `dagster_dex.dex.verify_declared_keys` |
+| Severity | ERROR only where a claim listed in `blocking` was measured and failed, as the `build_declaration_checks` docstring explains | `dagster_dex.checks._result` |
 | When the checks run | no automation condition on the checks | the `build_declaration_checks` docstring |
-| Metadata | the claim id, `measured`, the engine's version, a reason when not measured, and a duplicate count on a failure; a reason is truncated before the warehouse's own text | `_result`, `checks.py` lines 498 to 523; `_carried`, `dex.py` line 1437 |
+| Metadata | the claim id, `measured`, the engine's version, a reason when not measured, and a duplicate count on a failure; a reason is truncated before the warehouse's own text | `dagster_dex.checks._result` and `dagster_dex.dex._carried` |
 
 The routes that leave a key not measured, each reported with its reason:
 
@@ -446,9 +447,9 @@ The routes that leave a key not measured, each reported with its reason:
 1.12.5, measured on #179's DuckDB reproduction and returned on #180 in
 [comment 6716240099](https://github.com/catincloud-labs/dagster-dex/issues/180#issuecomment-6716240099):
 no verify before 1.9.2, and a refusal of the format from 1.9.2 to 1.12.4. The
-floor is `dagster_dex.dex.VERIFY_JUDGES_FROM` (line 1371). Below it every
-check reports not measured, with a reason naming the installed engine and the
-floor, and the engine is not opened (line 1592). The `[dex]` range's own floor
+floor is `dagster_dex.dex.VERIFY_JUDGES_FROM`. Below it every check reports
+not measured, with a reason naming the installed engine and the floor, and
+`dagster_dex.dex.verify_declared_keys` does not open the engine. The `[dex]` range's own floor
 is older than 1.12.5, so an install at that end runs the checks and judges
 none of them; the version pins themselves are in
 [AGENTS.md, *The dependency pin*](../../AGENTS.md#the-dependency-pin-and-why-there-are-two-of-them).
