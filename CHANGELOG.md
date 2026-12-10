@@ -13,7 +13,7 @@ changes explicitly, because that is the reason a consumer opens this file.
 Before 1.0.0 a minor could carry one; from 1.0.0 one waits for 2.0. Pin the
 major if you depend on the contract.
 
-## Unreleased
+## 1.5.0 - 2026-12-10
 
 `dagster_dex.dex` lists `GRAIN_COVERAGE_FROM` in its `__all__`, and the
 suite compares the package's own lists with what they list (#262, under the
@@ -24,7 +24,7 @@ model in another package or project, which it noted and read as no join
 (#294).
 
 **What it costs to move.** A pin on the major, `dagster-dex~=1.0`, admits
-this release. **The `[dex]` extra is `~=1.10`, from
+1.5.0. **The `[dex]` extra is `~=1.10`, from
 `~=1.8`:** a consumer held on exmergo-dex-core 1.8.x or 1.9.x stays on
 dagster-dex 1.4.x, which was tested against those engines at its release,
 and one on 1.10.0 or later loses nothing. A consumer without the `[dex]` extra sees no difference
@@ -37,7 +37,7 @@ first exmergo-dex-core release whose `maintain verify` result carries
 `dagster_dex.dex` after binding a name `GRAIN_COVERAGE_FROM` of its own has
 that name replaced. A consumer that imports it by name sees no difference:
 it has been importable by name since 1.2.0. **Code that relies on the star
-import bringing it in pins the minor that carries this entry,** since
+import bringing it in pins `dagster-dex~=1.5`,** since
 `~=1.0` and `~=1.4` also admit 1.4.0, which does not list it.
 
 **Why this is a minor and not 2.0.** One name is added to one `__all__`, and
