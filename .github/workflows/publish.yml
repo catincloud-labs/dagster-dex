@@ -62,7 +62,7 @@ name: publish
 #                The reviewer costs one click per rehearsal. Unlike `pypi`'s it
 #                never sits on the pull-request path, because this job is
 #                `workflow_dispatch`-only -- see the `rehearse` job's `if:`.
-# A publisher matches on owner AND repo. `catincloudlabs` (no hyphen) is a USER
+# A publisher matches on owner AND repo. `davehasacat` is a USER
 # account, not an organisation - `.github/CODEOWNERS` says the same, and its
 # `*` line is the name's home, which `build`'s signer step reads - and naming
 # it here by mistake fails at upload: after a tag is cut, having built and

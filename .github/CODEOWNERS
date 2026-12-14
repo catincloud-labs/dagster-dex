@@ -1,6 +1,6 @@
 # Code owners for this repository.
 #
-# `@catincloudlabs` is a USER account, not the `catincloud-labs` organization
+# `@davehasacat` is a USER account, not the `catincloud-labs` organization
 # that owns this repository. CODEOWNERS resolves users and teams; an
 # organization name on its own is not a valid owner, and this organization has
 # no teams, so a `@catincloud-labs/<team>` entry would resolve to nothing
@@ -29,11 +29,11 @@
 # rather than trusting it (a docstring mentioning the package is not a seam):
 #   grep -rlE '^\s*(from|import) exmergo_dex_core' src tests
 
-* @catincloudlabs
+* @davehasacat
 
-/pyproject.toml                    @catincloudlabs @marcociav-exmergo
-/src/dagster_dex/dex.py            @catincloudlabs @marcociav-exmergo
-/tests/test_upstream_contract.py   @catincloudlabs @marcociav-exmergo
-/tests/test_dex_bridge.py          @catincloudlabs @marcociav-exmergo
-/tests/test_pin_coherence.py       @catincloudlabs @marcociav-exmergo
-/tests/test_packaging.py           @catincloudlabs @marcociav-exmergo
+/pyproject.toml                    @davehasacat @marcociav-exmergo
+/src/dagster_dex/dex.py            @davehasacat @marcociav-exmergo
+/tests/test_upstream_contract.py   @davehasacat @marcociav-exmergo
+/tests/test_dex_bridge.py          @davehasacat @marcociav-exmergo
+/tests/test_pin_coherence.py       @davehasacat @marcociav-exmergo
+/tests/test_packaging.py           @davehasacat @marcociav-exmergo
