@@ -552,14 +552,14 @@ you installed in place of `vX.Y.Z`:
 git clone https://github.com/catincloud-labs/dagster-dex
 cd dagster-dex
 cat .github/allowed_signers
-curl -s https://api.github.com/users/catincloudlabs/ssh_signing_keys
+curl -s https://api.github.com/users/davehasacat/ssh_signing_keys
 git -c gpg.ssh.allowedSignersFile=.github/allowed_signers tag -v vX.Y.Z
 ```
 
 - **The key comes before the file.** Every key in
   [`.github/allowed_signers`](https://github.com/catincloud-labs/dagster-dex/blob/main/.github/allowed_signers)
   has to be one GitHub lists as a signing key of the maintainer's account,
-  `catincloudlabs`, which is what `curl` prints. The file travels in the same
+  `davehasacat`, which is what `curl` prints. The file travels in the same
   repository as the tag it vouches for, so on its own it proves nothing.
 - **Then the tag.** `tag -v` prints the tag, then `Good "git" signature for`
   the principal in that file, and exits 0. Anything else (`no signature
