@@ -727,11 +727,12 @@ below was paid for here:
 
 ### Merging, the cold review and the record
 
-Rules for a session's own pull requests. The owner ruled the stop, who runs
-the merge and its method, the commit trailer, the default against closing, the
-cold review, when a pull request leaves draft, the issue-correction rule and a
-value's one home; the rest is practice
-sessions learned, mostly from corrected posts. This subsection, the title and
+Rules for a session's own pull requests, and for cleaning up after its work.
+The owner ruled the stop, who runs the merge and its method, the commit
+trailer, the default against closing, the cold review, when a pull request
+leaves draft, the issue-correction rule, a value's one home and the cleanup;
+the rest is practice sessions learned, mostly from corrected posts. This
+subsection, the title and
 closing-verb rules' parent bullets and the title sub-bullet above, *Verification
 method* and *The owner's workstation* are kept byte-identical across the
 organisation's unarchived repositories: change them everywhere or nowhere. The
@@ -863,6 +864,48 @@ after the block.
   into it,** never by a rebase or a force-push: its body, its review and its
   comments cite its commits. In a public repository too: the squash takes the
   branch's tree, and its pull ref keeps the commits they cite.
+- **A session cleans up what it made once the work that needed it has
+  ended:** its pull request merged or closed, or, for work with no pull
+  request, its record posted, not the issue's close. Where that session has
+  ended, the session that started it does this; what neither can reach is
+  listed for the owner and never removed. In any clone, one outside the
+  organisation included, these need no further word:
+  - a worktree it made, once `git status --porcelain --ignored` shows only
+    caches a tool rebuilds (virtual environments, test and lint caches, build
+    output), `git stash list` is empty and its head is on `origin/main` or
+    equals its merged pull request's head; any other ignored file is copied
+    out first unless a durable copy holds it. Unlocked if locked, it goes by
+    `git -C <clone> worktree remove <path>`, run from outside it, then
+    `git -C <clone> worktree prune`;
+  - a local branch whose tip is on `origin/main`, by `git branch -d`, or
+    equals a merged or closed pull request's head, read with
+    `git ls-remote origin refs/pull/<n>/head` since a squash leaves no tip on
+    `main`, by `git update-ref -d refs/heads/<branch> <tip>`, which deletes
+    it only at that tip;
+  - a branch a merged pull request carried that the merge left on the
+    organisation's remote, its tip equal to the pull request's head, by
+    `git push origin --delete <branch>`; never one the repository keeps for
+    its own use;
+  - its own scratch folder, and a staging folder it made once the hand-off's
+    act is recorded done.
+- **Everything else needs the owner's word:** any act on a remote outside the
+  organisation; a remote branch of a pull request closed unmerged, which its
+  deletion keeps from reopening, or of none; anything the session did not
+  make or another session uses; and any `--force`. A clone outside the
+  organisation does not load this file, so a brief for work there carries
+  these bullets.
+- **A worktree a session adds with `git worktree add` is locked while in
+  use,** by `git worktree lock --reason <owner>/<repo>#<n>` naming its task,
+  since nothing else marks it live: `git worktree remove`, even with one
+  `--force`, refuses it. A session unlocks its own, or, once that session has
+  ended, one whose reason names a task it started; any other lock stays and
+  is listed for the owner.
+- **Copy first, re-read, then remove by literal path.** What only the thing or
+  the session holds, such as notes, drafts or a last message, is copied to a
+  durable place before the removal or before the session ends. The state is
+  re-read just before the removal, and the command names the path itself,
+  never a variable or a wildcard. On any doubt or refusal, nothing is forced:
+  the owner gets the exact command.
 
 ## This repository is ASCII
 
