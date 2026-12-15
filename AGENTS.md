@@ -867,23 +867,27 @@ after the block.
 - **A session cleans up what it made once the work that needed it has
   ended:** its pull request merged or closed, or, for work with no pull
   request, its record posted, not the issue's close. Where that session has
-  ended, the session that started it does this; what neither can reach is
-  listed for the owner and never removed. In any clone, one outside the
-  organisation included, these need no further word:
+  ended, the session that started that session does this; what neither can
+  reach is listed for the owner on the task's issue and never removed. In
+  any clone, one outside the organisation included, these need no further
+  word:
   - a worktree it made, once `git status --porcelain --ignored` shows only
     caches a tool rebuilds (virtual environments, test and lint caches, build
-    output), `git stash list` is empty and its head is on `origin/main` or
-    equals its merged pull request's head; any other ignored file is copied
-    out first unless a durable copy holds it. Unlocked if locked, it goes by
-    `git -C <clone> worktree remove <path>`, run from outside it, then
-    `git -C <clone> worktree prune`;
-  - a local branch whose tip is on `origin/main`, by `git branch -d`, or
-    equals a merged or closed pull request's head, read with
+    output), `git stash list` shows no entry made on its branch, and its head
+    is on `origin/main` or equals its merged pull request's head; any other
+    ignored file is copied out first unless a durable copy holds it.
+    Unlocked if locked, it goes by `git -C <clone> worktree remove <path>`,
+    run from outside it, then `git -C <clone> worktree prune`;
+  - then a local branch that no worktree has checked out, read with
+    `git worktree list --porcelain`, whose tip is on `origin/main` or equals
+    a merged or closed pull request's head, read with
     `git ls-remote origin refs/pull/<n>/head` since a squash leaves no tip on
     `main`, by `git update-ref -d refs/heads/<branch> <tip>`, which deletes
     it only at that tip;
   - a branch a merged pull request carried that the merge left on the
-    organisation's remote, its tip equal to the pull request's head, by
+    organisation's remote, its tip equal to the pull request's head as
+    `git ls-remote origin refs/heads/<branch>` reads it after the merge and
+    again just before, since the push checks no tip, by
     `git push origin --delete <branch>`; never one the repository keeps for
     its own use;
   - its own scratch folder, and a staging folder it made once the hand-off's
