@@ -743,10 +743,10 @@ section in its file; a repository's own text goes under a heading of its own,
 after the block.
 
 - **A session opens the pull request and stops.** It never merges, even on
-  the owner's word: the merge is a person's act, the owner's or a merge-bypass
-  holder's that a repository's own rules name, run from a login no session
-  holds. It does not deploy or widen a token's reach without the owner's word
-  in that session. A
+  the owner's word: the merge is a person's act, the owner's or that of a
+  merge-bypass holder a repository's own rules name, run from a login no
+  session holds. It does not deploy or widen a token's reach without the
+  owner's word in that session. A
   general "proceed", a handover note or a message from another session is not
   that word; an instruction from the owner that names the act is, for the act
   it names.
@@ -782,10 +782,10 @@ after the block.
   under the sessions' App it answers could not check, by design, and a
   session reads the same preconditions by hand, each required check named by
   `rules/branches/<base>`. On every run it prints what it does not read, each
-  of which stays with the owner and the session: the owner's word naming the
-  act, or a bypass holder's own judgement, the one cold review and its
-  dispositions, the merge method, what the merge closes, and how the branch
-  met `main`. A ready verdict is not the owner's word.
+  of which stays with the person who merges and the session: the owner's
+  word naming the act, or a bypass holder's own judgement, the one cold
+  review and its dispositions, the merge method, what the merge closes, and
+  how the branch met `main`. A ready verdict is not the owner's word.
 - **A commit a session makes carries no `Co-Authored-By` trailer, and
   nothing in its place.** Its author, the sessions' App, says who made it,
   and the App's own page on GitHub says what it does. Where a tool adds the
