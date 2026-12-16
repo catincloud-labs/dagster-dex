@@ -743,7 +743,8 @@ section in its file; a repository's own text goes under a heading of its own,
 after the block.
 
 - **A session opens the pull request and stops.** It never merges, even on
-  the owner's word: the merge is the owner's act, run from a login no session
+  the owner's word: the merge is a person's act, the owner's or a merge-bypass
+  holder's that a repository's own rules name, run from a login no session
   holds. It does not deploy or widen a token's reach without the owner's word
   in that session. A
   general "proceed", a handover note or a message from another session is not
@@ -767,7 +768,10 @@ after the block.
   re-run or after a label change that does not move the commit, still reads
   red in the rollup.
   The session makes those reads, hands the owner the command, one per block,
-  and reads the result back.
+  and reads the result back. A merge-bypass holder that a repository's own
+  rules name merges there on that holder's own judgement, a session's pull
+  request included, after the same reads; no ruling names that merge's
+  method.
 - **The organisation's merge judge reads the preconditions that have a
   source.** It reads that the pull request is open and not a draft, that its
   `stack` is null beside its number, that the latest run of every required
@@ -779,9 +783,9 @@ after the block.
   session reads the same preconditions by hand, each required check named by
   `rules/branches/<base>`. On every run it prints what it does not read, each
   of which stays with the owner and the session: the owner's word naming the
-  act, the one cold review and its dispositions, the merge method, what the
-  merge closes, and how the branch met `main`. A ready verdict is not the
-  owner's word.
+  act, or a bypass holder's own judgement, the one cold review and its
+  dispositions, the merge method, what the merge closes, and how the branch
+  met `main`. A ready verdict is not the owner's word.
 - **A commit a session makes carries no `Co-Authored-By` trailer, and
   nothing in its place.** Its author, the sessions' App, says who made it,
   and the App's own page on GitHub says what it does. Where a tool adds the
@@ -826,8 +830,9 @@ after the block.
   code is not ready; the merge's slot lives on its day card and its row on the
   [estate board](https://github.com/orgs/catincloud-labs/projects/1), never in
   the draft flag. Leaving draft removes the last lock GitHub enforces against
-  the owner's `--admin` merge of a green pull request. A session cannot merge
-  in either state: GitHub refuses the merge to the sessions' App.
+  a bypass merge of a green pull request, the owner's or a named holder's. A
+  session cannot merge in either state: GitHub refuses the merge to the
+  sessions' App.
 - **A reference to another repository's issue is qualified:** `owner/repo#N`
   or a full link. A bare `#N` links this repository's number, in a comment as
   in a body.
