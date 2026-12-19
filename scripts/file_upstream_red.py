@@ -141,6 +141,17 @@ NO_RESULTS_KEY = "run::failed-without-a-failing-test"
 #: trusting the two to agree.
 _TITLE_MAX = 100
 
+#: The longest issue body GitHub accepts, 65536, measured here in UTF-8 bytes
+#: (#302, comment 7859076448): GitHub names the figure when it refuses a body
+#: and does not say what it counts, and bytes are never fewer than characters,
+#: so the measure is safe either way. A body over it is written again by
+#: `_sections` without the full reports and with each headline cut to its
+#: first line, at most `HEADLINE_MAX` characters, keeping every key. No step
+#: reads GitHub's limit: the owner reads it against GitHub's refusal, when an
+#: issue this script files is refused for its body.
+BODY_MAX = 65536
+HEADLINE_MAX = 300
+
 GhRunner = Callable[[Sequence[str]], str]
 
 
@@ -286,7 +297,9 @@ def plan(reds: Sequence[Red], open_keys: dict[str, int]) -> Plan:
 
 
 def title(reds: Sequence[Red], upstream_sha: str, label: str = LABEL) -> str:
-    """`type(scope): summary`, at most `_TITLE_MAX` characters."""
+    """`type(scope): summary`, at most `_TITLE_MAX` characters. A count
+    counts failing tests, not the keys they hold: a dbt check that writes
+    several findings is several reds and one check (#303)."""
 
     if label == DBT_LABEL:
         where, scope, many = "dbt's newest spelling", "dbt", "checks"
@@ -294,15 +307,16 @@ def title(reds: Sequence[Red], upstream_sha: str, label: str = LABEL) -> str:
         where = f"{UPSTREAM}@{upstream_sha[:7]}" if upstream_sha else f"{UPSTREAM}@main"
         scope, many = "upstream", "tests"
     first = reds[0]
+    tests = {red.test_id for red in reds}
     if first.pin:
         how = "did not match its pin" if first.failure == "PinMismatch" else "could not be read"
         summary = f"dbt's published file for the pin {first.pin} {how}"
     elif first.kind == "run":
         summary = f"{where} failed before pytest reported a test"
-    elif len(reds) == 1:
+    elif len(tests) == 1:
         summary = f"{where} fails {first.short_name}"
     else:
-        summary = f"{where} fails {len(reds)} {many}, first {first.short_name}"
+        summary = f"{where} fails {len(tests)} {many}, first {first.short_name}"
     full = f"test({scope}): {summary}"
     # Cut, never elided: `...` reads as a trailing period to the title rule,
     # and the body carries the whole id anyway.
@@ -387,9 +401,29 @@ def _revision_lines(revisions: dict[str, dict[str, str]]) -> list[str]:
 
 
 def _sections(lines: list[str], the_plan: Plan) -> str:
-    lines = [*lines, "", "## Failing assertions"]
+    """`lines`, then each new red and each tracked one.
+
+    A body over `BODY_MAX` bytes is written again without the full reports and
+    with each headline cut, saying so, since GitHub would refuse it and every
+    key it carries is what the next run reads back (#302). One still over the
+    limit is refused by `gh`, and the run ends red saying so.
+    """
+
+    full = _render(lines, the_plan, reports=True)
+    if len(full.encode("utf-8")) <= BODY_MAX:
+        return full
+    return _render(lines, the_plan, reports=False)
+
+
+def _render(lines: list[str], the_plan: Plan, reports: bool) -> str:
+    omitted = [] if reports else [
+        "",
+        "The full reports are left out, and each headline is cut to its first line: whole, "
+        f"this body measured over the {BODY_MAX} bytes GitHub accepts. The run's log holds the reports.",
+    ]
+    lines = [*lines, *omitted, "", "## Failing assertions"]
     for red in the_plan.new:
-        lines += _red_section(red)
+        lines += _red_section(red, reports)
     if the_plan.tracked:
         lines += ["", "## Already tracked", ""]
         for red, number in the_plan.tracked:
@@ -398,17 +432,28 @@ def _sections(lines: list[str], the_plan: Plan) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _red_section(red: Red) -> list[str]:
+def _red_section(red: Red, reports: bool) -> list[str]:
+    marker = f"<!-- {KEY_MARKER} {red.key} -->"
     if red.kind == "run":
-        return ["", f"### the run itself ({red.message})", f"<!-- {KEY_MARKER} {red.key} -->"]
+        return ["", f"### the run itself ({red.message})", marker]
+    heading = f"### `{red.test_id}` ({red.kind})"
     if red.pin or red.finding:
         headline = red.message if red.pin else red.finding
-        return ["", f"### `{red.test_id}` ({red.kind})", "", "```text", headline, "```", f"<!-- {KEY_MARKER} {red.key} -->"]
-    section = ["", f"### `{red.test_id}` ({red.kind})", "", "```text", _headline(red), "```"]
-    if red.text:
+        return ["", heading, "", "```text", _cut(headline, reports), "```", marker]
+    section = ["", heading, "", "```text", _cut(_headline(red), reports), "```"]
+    if red.text and reports:
         section += ["", "<details><summary>full report</summary>", "", "```text", red.text, "```", "", "</details>"]
-    section.append(f"<!-- {KEY_MARKER} {red.key} -->")
+    section.append(marker)
     return section
+
+
+def _cut(headline: str, reports: bool) -> str:
+    """`headline` whole, or, in a body that leaves the reports out, its first
+    line at most `HEADLINE_MAX` characters."""
+
+    if reports:
+        return headline
+    return (headline.splitlines() or [""])[0][:HEADLINE_MAX]
 
 
 def _headline(red: Red) -> str:

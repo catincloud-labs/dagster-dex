@@ -24,7 +24,11 @@ output is the input, and `gh` is a callable handed in. What is proved:
   against that label alone; a failure to fetch dbt's files is one key per pin,
   from either run, and goes to `upstream:dbt` from the `upstream main` run
   too (#256, comment 7562348618); each finding a dbt check writes is a key of
-  its own, read in the form `scripts/dbt_spelling.py` writes it.
+  its own, read in the form `scripts/dbt_spelling.py` writes it;
+- a dbt red's title counts its failing checks, not the findings they wrote
+  (#303);
+- a body over GitHub's limit, measured in UTF-8 bytes, is filed without its
+  full reports and with every key, and one under it keeps them (#302).
 """
 
 from __future__ import annotations
@@ -655,3 +659,77 @@ class TestTheDbtRun:
         # rather than claiming it read the pins.
         dispatched = filer.dbt_body(filer.plan([], {}), "upstream-main", revisions, SHA_A, "u")
         assert f"at `{SHA_B}`, pinned at `{SHA_A}`" in dispatched and "the pins in" not in dispatched
+
+    @pytest.mark.parametrize(
+        ("cases", "summary"),
+        [
+            ((_findings_case(),), "fails test_read_side"),
+            ((_findings_case(), _param_case("b")), "fails 2 checks, first test_read_side"),
+        ],
+        ids=["one check, two findings", "two checks, three findings"],
+    )
+    def test_a_dbt_title_counts_failing_checks_not_their_findings(self, tmp_path, cases, summary):
+        """#303, ruled in comment 7859076691: each finding is a red of its
+        own, and the title counted the reds and called them checks."""
+
+        reds = filer.classify(filer.parse_junit(_write(tmp_path, *cases)), "dbt-newest")
+        text = filer.title(filer.plan(reds, {}).new, "", "upstream:dbt")
+        assert text == f"test(dbt): dbt's newest spelling {summary}"
+
+
+#: GitHub's limit on an issue body, written as a literal rather than read off
+#: `filer.BODY_MAX`: this stands in for GitHub, so a changed `BODY_MAX` is
+#: red here rather than agreed with. Bytes, as #302's ruling measures.
+_GITHUB_BODY_MAX = 65536
+
+#: A character UTF-8 writes in three bytes, so a body can be under the limit
+#: in characters and over it in bytes.
+_WIDE = "\u2192"
+
+
+def _wide_case(i: int) -> str:
+    """A failure whose headline is two lines: the first long where `i` is odd,
+    the second long where it is even, each written in `_WIDE`."""
+
+    first = f"AssertionError: red {i} " + (_WIDE * 2000 if i % 2 else "reads short")
+    message = first + ("" if i % 2 else "\nsecond line " + _WIDE * 2000)
+    report = "\n".join(f"E   line {n} of the report of red {i}" for n in range(6))
+    return (
+        f'<testcase classname="tests.test_dbt_spelling_writes" name="test_round_trip[m{i}]" time="0.001">'
+        f'<failure message="{_escape(message)}">{report}</failure></testcase>'
+    )
+
+
+class TestTheBodyLimit:
+    """#302, ruled in comment 7859076448: a body GitHub would refuse cost the
+    red its issue on every run while it stood."""
+
+    def test_a_body_over_the_limit_files_one_issue_holding_every_key(self, tmp_path, monkeypatch):
+        junit = _write(tmp_path, *(_wide_case(i) for i in range(24)))
+        reds = filer.parse_junit(junit)
+        with monkeypatch.context() as unlimited:
+            unlimited.setattr(filer, "BODY_MAX", 10**9)
+            whole = filer.dbt_body(filer.plan(reds, {reds[0].key: 5}), "dbt-newest", {}, "", "u")
+        assert len(whole) <= _GITHUB_BODY_MAX < len(whole.encode("utf-8")), "the premise: over in bytes alone"
+
+        fake, calls = _by_label({"upstream:dbt": [_issue(5, reds[0].key)]})
+
+        def github(argv):
+            if argv[:2] == ["issue", "create"]:
+                sent = Path(argv[argv.index("--body-file") + 1]).read_bytes()
+                if len(sent) > _GITHUB_BODY_MAX:
+                    raise SystemExit("gh issue create failed (1):\nbody is too long")
+            return fake(argv)
+
+        assert filer.main(["--run", "dbt-newest", "--junit", str(junit), "--run-url", "u"], gh=github) == 0
+        text = _created(calls)["upstream:dbt"]
+        read_back = filer.open_issue_keys([{"number": 99, "body": text}])
+        assert set(read_back) == {r.key for r in reds}, "every key, the tracked one too"
+        assert "is open as #5" in text
+        assert "<details>" not in text and "The run's log holds the reports." in text
+        assert "second line" not in text, "each headline is cut to its first line"
+
+    def test_a_body_under_the_limit_keeps_its_full_reports(self, tmp_path):
+        reds = filer.parse_junit(_write(tmp_path, _wide_case(1)))
+        text = filer.dbt_body(filer.plan(reds, {}), "dbt-newest", {}, "", "u")
+        assert "<details><summary>full report</summary>" in text and "left out" not in text

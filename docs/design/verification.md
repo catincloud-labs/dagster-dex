@@ -321,20 +321,26 @@ red; `continue-on-error` would turn it green.
 - **Fail closed.** A red with no junit file, or a junit with nothing red in it,
   is the install or collection breaking before pytest judged anything. It is
   filed under its own key.
+- **A body over GitHub's limit.** GitHub refuses an issue body over its limit,
+  and a refused red would be refused again on every run while it stood. The
+  filer measures the body in UTF-8 bytes against `BODY_MAX` and, over it,
+  files the body without the full reports and with each headline cut to its
+  first line, keeping every key (#302). This holds for either label.
 - **Its red arms.** `tests/test_file_upstream_red.py` covers the keying, the
-  de-duplication, the fail-closed arm, the title rule and the three arms of the
-  range line, with `gh` handed in as a callable. In the workflow itself two
-  forced reds are on record, both real machinery on a real tree and both
-  reproducible by dispatch: `package_dir` set to `packages/dex-core-stub` is
-  refused by uv on a metadata-name mismatch before pytest runs (the
-  install-failure arm, filed under its own key), and `upstream_ref` set to
-  `v1.4.0` fails collection because the conformance module did not exist yet
-  (the test-keyed arm). A dispatch is refused until the workflow file exists on
-  the default branch, measured as an HTTP 404. A third, for the schema-fetch
-  arm, is owed after #257's pull request merges: `dbt_schemas_ref` set to
-  `b5a5d67a6530f1b7cd3cb591c23c1ae381367e4f`, a commit of dbt-jsonschema
-  older than its `latest` schema, reads dbt there, and that file's fetch is a
-  404 filed under `upstream:dbt`. Measured on a desk, not by a run.
+  de-duplication, the fail-closed arm, the title rule, the body limit and the
+  three arms of the range line, with `gh` handed in as a callable. In the
+  workflow itself two forced reds are on record, both real machinery on a real
+  tree and both reproducible by dispatch: `package_dir` set to
+  `packages/dex-core-stub` is refused by uv on a metadata-name mismatch before
+  pytest runs (the install-failure arm, filed under its own key), and
+  `upstream_ref` set to `v1.4.0` fails collection because the conformance
+  module did not exist yet (the test-keyed arm). A dispatch is refused until
+  the workflow file exists on the default branch, measured as an HTTP 404. A
+  third, for the schema-fetch arm, is owed after #257's pull request merges:
+  `dbt_schemas_ref` set to `b5a5d67a6530f1b7cd3cb591c23c1ae381367e4f`, a
+  commit of dbt-jsonschema older than its `latest` schema, reads dbt there,
+  and that file's fetch is a 404 filed under `upstream:dbt`. Measured on a
+  desk, not by a run.
 
 Why it is a separate workflow file, and why `tests/test_pin_coherence.py`
 correctly does not see its git URL, is the preamble of `upstream-main.yml`.
