@@ -733,21 +733,3 @@ class TestTheBodyLimit:
         reds = filer.parse_junit(_write(tmp_path, _wide_case(1)))
         text = filer.dbt_body(filer.plan(reds, {}), "dbt-newest", {}, "", "u")
         assert "<details><summary>full report</summary>" in text and "left out" not in text
-
-    def test_edge_a_body_still_over_the_limit_is_refused_and_the_run_ends_red(self, tmp_path, capsys):
-        """Edge case, run on the branch and not merged: #302's second box."""
-
-        junit = _write(tmp_path, *(_wide_case(2 * i + 1) for i in range(100)))
-        fake, calls = _by_label({})
-
-        def github(argv):
-            if argv[:2] == ["issue", "create"]:
-                sent = Path(argv[argv.index("--body-file") + 1]).read_bytes()
-                if len(sent) > _GITHUB_BODY_MAX:
-                    raise SystemExit(f"gh issue create failed (1):\nbody is too long ({len(sent)} bytes)")
-            return fake(argv)
-
-        assert filer.main(["--run", "dbt-newest", "--junit", str(junit), "--run-url", "u"], gh=github) == 1
-        err = capsys.readouterr().err
-        assert "::error::filing under upstream:dbt failed" in err and "body is too long" in err
-        print(err)
