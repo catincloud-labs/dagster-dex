@@ -369,7 +369,7 @@ def test_the_constant_comparison_is_red_on_a_planted_defect(plant, expected):
         ),
         pytest.param(
             lambda t: t.replace("(`~=1.11`)", "(nothing)"),
-            "gives 0 minors for 1 conditional entries", id="a comment giving no minor for an entry",
+            "gives 1 minors for 2 conditional entries", id="a comment giving no minor for an entry",
         ),
         pytest.param(
             lambda t: t.replace('if hasattr(conformance, "SemanticCatalogSourceContract"):\n    _DECLINED', 'if True:\n    _DECLINED'),
