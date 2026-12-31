@@ -799,6 +799,8 @@ class TestTheWriteTierOverTheArtifactTransport(TestTheWriteTierAgainstDexCore):
 #: noticed by this test going red, working as designed. 1.11.0's
 #: `SemanticCatalogSourceContract` arrived the same way on 2026-09-06 and was
 #: caught the same way, on the ceiling leg of `engine-ends` the next morning.
+#: 1.20.4's `GraphProjectContract` was caught before its release, by the daily
+#: run against dex-core's `main` (#309).
 #:
 #: History worth keeping, since it is the defect this repository names most
 #: often. The two pre-2026-08-18 entries were stale and one had been RETRACTED
@@ -826,20 +828,29 @@ _DECLINED: dict[str, str] = {
     ),
 }
 
-#: The entry below is CONDITIONAL, and the condition is a cost worth stating
+#: Each entry below is CONDITIONAL, and the condition is a cost worth stating
 #: rather than hiding. The engine range this suite runs against spans 1.10.x,
-#: which does not ship the contract below, and the later minors, which do: an
+#: which ships neither contract below, and later ones, which ship one or both: an
 #: unconditional entry fails the floor leg's staleness arm below for a
 #: contract that legitimately is not there (mutation-checked at 1.8.0 when
-#: this was written, and again at 1.10.0 for #271: `if True:` in place of the
-#: hasattr fails exactly there).
-#: The price is that for this entry the staleness arm cannot fire - if
-#: upstream removes the contract, the entry vanishes with it instead of being
-#: flagged - so the arm's rot detection is suspended exactly here. Collapse it
-#: to a plain entry in `_DECLINED` when the `[dex]` floor reaches the minor
-#: that ships it (`~=1.11`), which restores the arm. `SemanticCatalogContract`
-#: above was conditional on the same terms until the floor reached 1.10 (#271),
-#: past 1.9.0, the release that ships it.
+#: the first was written, and at 1.10.0 for #271 and, on each entry, for #309:
+#: `if True:` in place of the hasattr fails exactly there).
+#: The price is that for these entries the staleness arm cannot fire - if
+#: upstream removes a contract, its entry vanishes with it instead of being
+#: flagged - so the arm's rot detection is suspended exactly here. Collapse
+#: each to a plain entry in `_DECLINED`, which restores the arm, once the
+#: `[dex]` range admits no release without its contract. In the order of the
+#: conditions:
+#:
+#: - `SemanticCatalogSourceContract` ships from 1.11.0, the first release of
+#:   its minor, so it collapses when the floor reaches that minor (`~=1.11`).
+#: - `GraphProjectContract` ships from 1.20.4, a patch, so reaching its minor
+#:   is not enough: `~=1.20` still admits 1.20.0 to 1.20.3, which lack it. It
+#:   collapses when the floor is 1.20.4 or later, which a floor written as a
+#:   minor first is at 1.21.
+#:
+#: `SemanticCatalogContract` above was conditional on the same terms until the
+#: floor reached 1.10 (#271), past 1.9.0, the release that ships it.
 
 #: 1.11.0 lifted the catalog assertions out of `SemanticCatalogContract` into
 #: this base, so that a semantic SOURCE (native Apache Ossie documents in a
@@ -861,6 +872,23 @@ if hasattr(conformance, "SemanticCatalogSourceContract"):
         "exmergo_dex_core.projects, not the semantic-source seam. When the "
         "catalog reduction is built, mix SemanticCatalogContract in and both "
         "entries go together: the child's MRO considers this base."
+    )
+
+#: 1.20.4 added `GraphProject`, an optional protocol beside the tiers with one
+#: method, `graph()`, and this contract to check it. Nothing this format
+#: implements changed. Ruled on #309, where the options are weighed.
+if hasattr(conformance, "GraphProjectContract"):
+    _DECLINED["GraphProjectContract"] = (
+        "declined as UNBUILT, not as impossible: an asset graph has nodes and "
+        "edges to supply, and no graph() here supplies them yet. Nothing is "
+        "lost by that today. At 1.20.4 no dex command asks a format for its "
+        "graph(), and maintain's drift, the one graph reader a format with no "
+        "files reaches, reads TransformLayer.model_refs, which this package "
+        "fills. A graph built from model_refs alone is not a cheaper way in: "
+        "it passes this contract while leaving out sources and undeclared "
+        "tables and still answering complete, where the protocol says an edge "
+        "is never dropped. Judge this again when a dex command first reads "
+        "graph() from a format that is not dbt (#309)."
     )
 
 

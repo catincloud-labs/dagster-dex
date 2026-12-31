@@ -342,3 +342,17 @@ entries:
     places:
       - tests/test_dex_bridge.py
       - docs/design/verification.md
+
+  - id: graph_project_contract
+    release: "1.20.4"
+    kind: changed
+    says: >-
+      `GraphProject` ships, an optional protocol beside the tiers whose one
+      method, `graph()`, returns the project's nodes and edges, with
+      `GraphProjectContract` to check it. This package builds no graph, so it
+      declines the contract as unbuilt. 1.20.0 to 1.20.3 lack it.
+    upstream: ["exmergo/dex#2024"]
+    declined: GraphProjectContract
+    places:
+      - tests/test_upstream_contract.py
+      - docs/design/verification.md

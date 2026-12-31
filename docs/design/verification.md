@@ -42,7 +42,9 @@
   guard table's rows for the controls #295 added written 2026-12-09 on #297's
   branch, read against `main` at `01ec746`; the passages on the variable's
   name and the guard table's rows for the controls #299 adds written
-  2026-12-10 on #300's branch, read against `main` at `5089492`
+  2026-12-10 on #300's branch, read against `main` at `5089492`; the
+  coverage guard's record of firing, in its section and in the guard table,
+  re-read 2026-12-30 on #311's branch, read against `main` at `a74459b`
 
 This page describes how the package's claims are checked today: which job
 holds which claim, what each check can and cannot see, and where each one has
@@ -443,8 +445,11 @@ assertions that never ran.
   `test_every_contract_upstream_ships_is_mixed_in_or_explicitly_declined`
   enumerates every contract class dex-core ships and fails on one this
   repository neither mixes in nor declines by name. On record it fired for
-  1.9.0 ([#64](https://github.com/catincloud-labs/dagster-dex/pull/64)) and
-  1.11.0 ([#86](https://github.com/catincloud-labs/dagster-dex/pull/86)).
+  1.9.0 ([#64](https://github.com/catincloud-labs/dagster-dex/pull/64)),
+  for 1.11.0 ([#86](https://github.com/catincloud-labs/dagster-dex/pull/86))
+  and for the contract 1.20.4 ships, which the daily run against dex-core's
+  `main` caught before that release
+  ([#309](https://github.com/catincloud-labs/dagster-dex/issues/309)).
 
 What none of them sees, stated in `tests/conftest.py`: upstream deleting an
 assertion from inside a contract this format mixes in.
@@ -883,7 +888,7 @@ out: it needs no tag and runs on every pull request.
 | The arming, in `tests/test_criterion_guard.py`: `test_the_workflows_set_the_variable_where_this_test_thinks_they_do`, `test_every_step_that_runs_the_contract_sets_the_variable`, `test_no_workflow_names_another_dex_upstream_variable` | A misspelt name, a setting to `"true"`, a setting removed, a setting moved to another step of the same workflow, and the contract file no longer ignored by a step that does not set it (2026-12-09), recorded on #295 and its dispositions | recorded |
 | The files naming the variable, in `tests/test_criterion_guard.py`: `test_every_file_that_names_the_variable_names_it_as_conftest_does` | The name renamed in `tests/conftest.py` alone, and the name written into a file the list leaves out (2026-12-10), recorded on #300 | recorded |
 | Criterion guard, `tests/conftest.py` | Four arms in `tests/test_criterion_guard.py` | standing |
-| Upstream contract coverage guard | Fired for 1.9.0 and 1.11.0, recorded on #64 and #86 | recorded |
+| Upstream contract coverage guard | Fired for 1.9.0, for 1.11.0 and for the contract 1.20.4 ships, recorded on #64, #86 and #309 | recorded |
 | `scripts/file_upstream_red.py` | `tests/test_file_upstream_red.py`; two forced reds, recorded on this page | standing and recorded |
 | `_DETAIL`'s keys, in `tests/test_file_upstream_red.py`: `test_each_name_detail_keys_is_a_test_the_contract_file_defines` | The coverage guard renamed in `tests/test_upstream_contract.py` alone (2026-12-10), recorded on #300 | recorded |
 | `dbt newest`, and the schema-fetch arm of `upstream main` | The resolver and `FetchFailed` in `tests/test_dbt_spelling.py`; four forced reds measured on a desk (2026-12-09), recorded on #257, their dispatches owed | standing and recorded |
