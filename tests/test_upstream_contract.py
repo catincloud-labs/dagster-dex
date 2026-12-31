@@ -799,6 +799,8 @@ class TestTheWriteTierOverTheArtifactTransport(TestTheWriteTierAgainstDexCore):
 #: noticed by this test going red, working as designed. 1.11.0's
 #: `SemanticCatalogSourceContract` arrived the same way on 2026-09-06 and was
 #: caught the same way, on the ceiling leg of `engine-ends` the next morning.
+#: 1.20.4's `GraphProjectContract` was caught before its release, by the daily
+#: run against dex-core's `main` (#309).
 #:
 #: History worth keeping, since it is the defect this repository names most
 #: often. The two pre-2026-08-18 entries were stale and one had been RETRACTED
@@ -828,7 +830,7 @@ _DECLINED: dict[str, str] = {
 
 #: Each entry below is CONDITIONAL, and the condition is a cost worth stating
 #: rather than hiding. The engine range this suite runs against spans 1.10.x,
-#: which ships neither contract below, and later releases, which do: an
+#: which ships neither contract below, and later ones, which ship one or both: an
 #: unconditional entry fails the floor leg's staleness arm below for a
 #: contract that legitimately is not there (mutation-checked at 1.8.0 when
 #: the first was written, and at 1.10.0 for #271 and, on each entry, for #309:

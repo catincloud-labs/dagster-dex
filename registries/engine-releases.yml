@@ -355,3 +355,4 @@ entries:
     declined: GraphProjectContract
     places:
       - tests/test_upstream_contract.py
+      - docs/design/verification.md
