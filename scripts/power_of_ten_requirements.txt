@@ -15,4 +15,4 @@
 # reading of the versions pinned in whichever copy of this file its tools were
 # installed from.
 ruff==0.17.8
-mypy==2.4.1
+mypy==2.5.0
